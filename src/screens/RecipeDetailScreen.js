@@ -23,11 +23,15 @@ export default function RecipeDetailScreen({ route, navigation }) {
   const fav = recipe ? user.favorites.includes(recipe.id) : false;
   const cooking = recipe ? !!sessionOf(recipe.id) : false;
   const [checked, setChecked] = useState({});
+  const [addingIngredients, setAddingIngredients] = useState(false);
+  const [shoppingError, setShoppingError] = useState('');
 
   useEffect(() => {
     let active = true;
     setRecipe(null);
     setLoadError('');
+    setChecked({});
+    setShoppingError('');
     getRecipeById(recipeId, user.id)
       .then((storedRecipe) => {
         if (active) {
@@ -45,11 +49,22 @@ export default function RecipeDetailScreen({ route, navigation }) {
   }, [recipeId, user.id]);
 
   const addIngredients = async () => {
+    if (addingIngredients) return;
+    const missingIngredients = recipe.ingredients.filter((item) => !checked[item.name]);
+    if (!missingIngredients.length) {
+      notify('Lista de compras', 'Ya marcaste que tienes todos los ingredientes.');
+      return;
+    }
+
+    setAddingIngredients(true);
+    setShoppingError('');
     try {
-      await addRecipeToShoppingList(user.id, recipe);
-      notify('Lista de compras', 'Se agregaron los ingredientes de la receta.');
+      await addRecipeToShoppingList(user.id, recipe, missingIngredients);
+      notify('Lista de compras', `Se agregaron ${missingIngredients.length} ingredientes que te faltan.`);
     } catch (error) {
-      notify('No se pudo agregar', error.message);
+      setShoppingError(`No se pudieron agregar los ingredientes: ${error.message}`);
+    } finally {
+      setAddingIngredients(false);
     }
   };
 
@@ -87,12 +102,13 @@ export default function RecipeDetailScreen({ route, navigation }) {
       </View>
 
       <SectionTitle>Ingredientes</SectionTitle>
+      <Text style={s.ingredientHint}>Marca lo que ya tienes; agregaremos a la lista solo lo que te falta.</Text>
       {recipe.ingredients.map((i) => (
         <CheckRow
           key={i.name}
           label={`${i.name} (${i.qty})`}
-          checked={checked[i.name] ?? true}
-          onPress={() => setChecked((c) => ({ ...c, [i.name]: !(c[i.name] ?? true) }))}
+          checked={Boolean(checked[i.name])}
+          onPress={() => setChecked((current) => ({ ...current, [i.name]: !current[i.name] }))}
           right={
             i.allergen ? <Text style={s.allergen}>⚠ {i.allergen}</Text>
             : i.substitutable ? <Text style={s.sub}>⇄ sustituible</Text> : null
@@ -100,11 +116,13 @@ export default function RecipeDetailScreen({ route, navigation }) {
         />
       ))}
       <Button
-        title="Agregar ingredientes a lista"
+        title={addingIngredients ? 'Agregando…' : 'Agregar faltantes a la lista'}
         variant="outline"
+        disabled={addingIngredients}
         style={{ marginTop: 16 }}
         onPress={addIngredients}
       />
+      {!!shoppingError && <Text style={s.loadError}>{shoppingError}</Text>}
       <Button
         title={cooking ? 'Continuar cocinando' : 'Cocina conmigo'}
         style={{ marginTop: 16 }}
@@ -122,5 +140,6 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
   allergen: { color: colors.primary, fontSize: 11, fontStyle: 'italic' },
   sub: { color: '#D98A00', fontSize: 11, fontStyle: 'italic' },
+  ingredientHint: { color: colors.textMuted, fontSize: 12, marginBottom: 6 },
   loadError: { color: colors.textMuted, fontSize: 11, marginTop: 6 },
 });

@@ -51,7 +51,12 @@ export function parseCommand(input) {
   if (/(mas despacio|lento)/.test(t)) return { type: 'slower' };
   if (/(cuanto necesito|ingredientes|que necesito|que lleva)/.test(t)) return { type: 'ingredients' };
   if (/(sustitu|reemplaz|cambiar por|en lugar de)/.test(t)) return { type: 'substitute', text: t };
-  if (/(explica|que significa|como hago|como se|como sé|como se si|ayuda)/.test(t)) return { type: 'explain' };
+  if (/(explica|que significa|como hago|como se|ayuda)/.test(t)) return { type: 'explain', text: t };
+  if (
+    /^(que|como|por que|para que|cuando|cuanto|cual|donde|se puede|puedo|debo)\b/.test(t) ||
+    (/(salsa|sopa|crema)/.test(t) && /(liquid|aguad|espes|salad|quemad)/.test(t)) ||
+    /(se quemo|seco|reseco|crudo)/.test(t)
+  ) return { type: 'question', text: t };
 
   return { type: 'unknown' };
 }

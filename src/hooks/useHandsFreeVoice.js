@@ -107,10 +107,10 @@ export default function useHandsFreeVoice({ enabled, onCommand, onReply }) {
 
   const scheduleRestart = (delay = restartDelayRef.current) => {
     clearRestartTimer();
-    if (!activeRef.current || speakingRef.current || fatalErrorRef.current) return;
+    if (!mountedRef.current || !activeRef.current || speakingRef.current || fatalErrorRef.current) return;
     restartTimerRef.current = setTimeout(() => {
       restartTimerRef.current = null;
-      if (activeRef.current && !fatalErrorRef.current) {
+      if (mountedRef.current && activeRef.current && !fatalErrorRef.current) {
         void startListeningRef.current?.('wake');
       }
     }, delay);
@@ -119,6 +119,7 @@ export default function useHandsFreeVoice({ enabled, onCommand, onReply }) {
   const startListening = (mode) => {
     if (
       !activeRef.current ||
+      !mountedRef.current ||
       speakingRef.current ||
       fatalErrorRef.current ||
       (mode === 'command' && !commandAuthorizedRef.current) ||
@@ -141,7 +142,7 @@ export default function useHandsFreeVoice({ enabled, onCommand, onReply }) {
         let recognizer;
         recognizer = createRecognizer({
           onResult: (text) => {
-            if (!activeRef.current) return;
+            if (!mountedRef.current || !activeRef.current) return;
             recoveryFailuresRef.current = 0;
             restartDelayRef.current = RESTART_DELAY_MS;
             if (recognizerRef.current === recognizer) recognizerRef.current = null;
@@ -171,7 +172,7 @@ export default function useHandsFreeVoice({ enabled, onCommand, onReply }) {
           onEnd: () => {
             if (recognizerRef.current === recognizer) recognizerRef.current = null;
             if (mode === 'command') commandAuthorizedRef.current = false;
-            if (!activeRef.current || speakingRef.current || fatalErrorRef.current) return;
+            if (!mountedRef.current || !activeRef.current || speakingRef.current || fatalErrorRef.current) return;
 
             if (mode === 'wake' && pendingCommandRef.current) {
               pendingCommandRef.current = false;
@@ -266,7 +267,11 @@ export default function useHandsFreeVoice({ enabled, onCommand, onReply }) {
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+      activeRef.current = false;
+      clearRestartTimer();
+    };
   }, []);
 
   useEffect(() => {
@@ -298,6 +303,7 @@ export default function useHandsFreeVoice({ enabled, onCommand, onReply }) {
 
     return () => {
       cancelled = true;
+      activeRef.current = false;
       const stopping = stopAll();
       stopPromiseRef.current = stopping;
       void stopping

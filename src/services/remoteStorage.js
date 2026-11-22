@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import {
   addRecipeToShoppingList as addLocalRecipeToShoppingList,
   clearShoppingList as clearLocalShoppingList,
+  deleteShoppingItem as deleteLocalShoppingItem,
   deleteUserRecipe as deleteLocalUserRecipe,
   GUEST_USER_ID,
   getRecipes as getLocalRecipes,
@@ -93,11 +94,12 @@ export async function getRecipeById(recipeId, userId) {
 
 export async function searchRecipes(query, userId) {
   const recipes = await getRecipes(userId);
-  const value = query.trim().toLocaleLowerCase();
+  const normalize = (value) => value.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const value = normalize(query);
   if (!value) return recipes;
   return recipes.filter((recipe) =>
-    recipe.title.toLocaleLowerCase().includes(value) ||
-    recipe.ingredients.some((item) => item.name.toLocaleLowerCase().includes(value))
+    normalize(recipe.title).includes(value) ||
+    recipe.ingredients.some((item) => normalize(item.name).includes(value))
   );
 }
 
@@ -169,12 +171,13 @@ const categoryForIngredient = (ingredient) => {
   return 'Otros';
 };
 
-export async function addRecipeToShoppingList(userId, recipe) {
+export async function addRecipeToShoppingList(userId, recipe, ingredients = recipe.ingredients) {
+  if (!ingredients.length) return;
   if (userId === GUEST_USER_ID) {
-    addLocalRecipeToShoppingList(userId, recipe.id);
+    addLocalRecipeToShoppingList(userId, recipe.id, ingredients.map((item) => item.name));
     return;
   }
-  const items = recipe.ingredients.map((ingredient) => ({
+  const items = ingredients.map((ingredient) => ({
     user_id: userId,
     recipe_id: recipe.id,
     label: `${ingredient.qty} ${ingredient.name}`.trim(),
@@ -207,6 +210,18 @@ export async function toggleShoppingItem(itemId, userId, done) {
     .eq('id', itemId)
     .eq('user_id', userId);
   if (error) throw error;
+}
+
+export async function deleteShoppingItem(itemId, userId) {
+  if (userId === GUEST_USER_ID) return deleteLocalShoppingItem(itemId, userId);
+  const { data, error } = await supabase
+    .from('shopping_list_items')
+    .delete()
+    .eq('id', itemId)
+    .eq('user_id', userId)
+    .select('id');
+  if (error) throw error;
+  return data.length > 0;
 }
 
 export async function clearShoppingList(userId) {

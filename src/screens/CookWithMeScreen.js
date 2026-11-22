@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet, Platform } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import AppScreen from '../components/AppScreen';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
@@ -9,6 +10,7 @@ import { getCachedRecipe, getRecipeById } from '../services/remoteStorage';
 import { useAuth } from '../context/AuthContext';
 import { useCooking, remainingSeconds, formatTime } from '../context/CookingContext';
 import { parseCommand } from '../utils/voiceCommands';
+import { answerCulinaryQuestion } from '../utils/culinaryAnswers';
 import { scaleQty } from '../utils/quantities';
 import { notify } from '../utils/notify';
 import { speak, stopSpeaking, createRecognizer, isRecognitionSupported } from '../services/voice';
@@ -18,6 +20,7 @@ import { colors, radius } from '../theme';
 
 export default function CookWithMeScreen({ route, navigation }) {
   const { user } = useAuth();
+  const isFocused = useIsFocused();
   const recipeId = route.params?.recipeId || getRecipe().id;
   const [recipe, setRecipe] = useState(getCachedRecipe(recipeId) || recipes.find((item) => item.id === recipeId) || null);
   const [loadError, setLoadError] = useState('');
@@ -156,8 +159,10 @@ export default function CookWithMeScreen({ route, navigation }) {
         if (!withSub.length) return say('No tengo un sustituto registrado para eso.');
         return say(withSub.map((i) => `En lugar de ${i.name.toLowerCase()} puedes usar ${i.substitute}`).join('. ') + '.');
       }
-      case 'explain':
-        return say(recipe.tips?.[step + 1] ?? 'Te lo repito con calma.', recipe.tips?.[step + 1] ? undefined : { rate: 0.7 });
+      case 'explain': case 'question': {
+        const answer = answerCulinaryQuestion(cmd.text, recipe, step);
+        return say(answer || 'No tengo una respuesta verificada para eso. Puedo ayudarte con el paso actual, tiempos, ingredientes o sustitutos.');
+      }
       default:
         return say('No entendí. Prueba con "siguiente", "repite" o "pon un temporizador de 10 minutos".');
     }
@@ -170,6 +175,28 @@ export default function CookWithMeScreen({ route, navigation }) {
     onReply: (text) => setReply(text),
   });
   handsFreeRef.current = handsFree;
+
+  useEffect(() => {
+    if (isFocused) return;
+
+    speechId.current += 1;
+    stopSpeaking();
+    handsFreeEnabledRef.current = false;
+    setHandsFreeEnabled(false);
+
+    const currentRecognizer = recognizer.current;
+    recognizer.current = null;
+    if (currentRecognizer) {
+      setListening(false);
+      void (async () => {
+        try {
+          await currentRecognizer.abort();
+        } catch (error) {
+          notify('No se pudo cerrar el micrófono', error.message);
+        }
+      })();
+    }
+  }, [isFocused]);
 
   const toggleHandsFree = async () => {
     if (handsFreeTogglePending.current) return;
@@ -222,16 +249,18 @@ export default function CookWithMeScreen({ route, navigation }) {
     let currentRecognizer;
     currentRecognizer = createRecognizer({
     onResult: (text) => {
-      if (handsFreeEnabledRef.current) return;
+      if (recognizer.current !== currentRecognizer || handsFreeEnabledRef.current) return;
       setReply(`Escuché: "${text}"`);
       handlerRef.current(parseCommand(text));
     },
     onEnd: () => {
-      if (recognizer.current === currentRecognizer) recognizer.current = null;
+      if (recognizer.current !== currentRecognizer) return;
+      recognizer.current = null;
       setListening(false);
     },
       onError: (error) => {
-      if (recognizer.current === currentRecognizer) recognizer.current = null;
+      if (recognizer.current !== currentRecognizer) return;
+        recognizer.current = null;
         setListening(false);
         notify('No se pudo usar el micrófono', error);
       },
@@ -375,6 +404,17 @@ export default function CookWithMeScreen({ route, navigation }) {
       {listening && <Text style={s.listening}>Escuchando…</Text>}
       {!!reply && <View style={s.reply}><Text style={s.replyText}>{reply}</Text></View>}
 
+      <View style={s.voiceHelp}>
+        <Text style={s.voiceHelpTitle}>¿Qué puedes pedirle a Cozzi?</Text>
+        <Text style={s.voiceHelpText}>
+          “siguiente”, “repite”, “¿qué sigue?”, “pon un temporizador de 5 minutos”,
+          “¿qué necesito?”, “¿con qué sustituyo la crema?” o “mi salsa quedó líquida”.
+        </Text>
+        {Platform.OS === 'android' && handsFreeEnabled && (
+          <Text style={s.voiceHelpWakeWord}>Di “Oye Cozzi” antes de cada pedido.</Text>
+        )}
+      </View>
+
       {isLast && <Button title="Terminar receta" onPress={finish} style={{ marginTop: 16 }} />}
 
       {/* Comando escrito: misma lógica que la voz; sirve en celular mientras no haya micrófono nativo. */}
@@ -455,6 +495,10 @@ const s = StyleSheet.create({
   listening: { color: colors.primary, textAlign: 'center', fontSize: 12, marginTop: 8, fontWeight: '700' },
   reply: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12, marginTop: 14 },
   replyText: { color: colors.text, fontSize: 13, lineHeight: 19 },
+  voiceHelp: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12, marginTop: 14 },
+  voiceHelpTitle: { color: colors.text, fontWeight: '700', fontSize: 12, marginBottom: 4 },
+  voiceHelpText: { color: colors.textMuted, fontSize: 11, lineHeight: 16 },
+  voiceHelpWakeWord: { color: colors.primary, fontSize: 11, fontWeight: '600', marginTop: 6 },
   cmd: { flexDirection: 'row', alignItems: 'center', marginTop: 16, borderWidth: 1.5, borderColor: colors.primary, borderRadius: radius.pill, paddingLeft: 14, backgroundColor: colors.surface },
   cmdInput: { flex: 1, height: 42, color: colors.text, fontSize: 12 },
   send: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },

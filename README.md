@@ -44,7 +44,7 @@ en `package.json` son:
 | `@react-native-async-storage/async-storage` | Sesión de Supabase y sesiones locales de cocina |
 | `expo-speech` | Leer los pasos en voz alta |
 | `expo-notifications` | Avisos locales de temporizadores en segundo plano |
-| `@picovoice/porcupine-react-native`, `@picovoice/react-native-voice-processor` | Detectar “Oye Cozzi” localmente en Android |
+| `@react-native-voice/voice` | Reconocimiento de voz nativo en Android/iOS |
 | `@supabase/supabase-js`, `react-native-url-polyfill` | Cliente del backend Supabase |
 
 > Si Expo Go te pide otra versión de algún paquete, ejecuta
@@ -92,6 +92,14 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
 - El perfil permite editar el nombre y las alergias de cuentas registradas.
 - En "Cocina conmigo" se ajustan las porciones con controles en pantalla y se
   muestran las cantidades recalculadas.
+- La búsqueda admite texto o voz y filtros combinables por tiempo, dificultad,
+  tipo de comida, porciones mínimas y alérgenos del perfil.
+- "¿Qué puedo cocinar?" muestra todas las recetas que coinciden con los
+  ingredientes disponibles y permite agregar los faltantes de cada receta a
+  la lista de compras.
+- En el detalle de una receta se marcan los ingredientes que ya se tienen; solo
+  los faltantes se agregan a la lista. Los elementos se pueden marcar como
+  comprados o eliminar individualmente.
 - Los temporizadores programan una notificación local para que el dispositivo
   avise aunque Cozzi esté en segundo plano o la pantalla esté bloqueada. Requiere
   permiso de notificaciones; Android puede retrasar avisos según sus ajustes de
@@ -122,6 +130,11 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
   "¿cuánto tiempo falta?", "¿cuánto necesito?", "quiero cocinar para 6 personas"
   (recalcula cantidades), "¿con qué lo sustituyo?", "explícame" y "terminar".
   Reconoce números en dígitos o palabras ("quince minutos").
+- **Preguntas culinarias contextuales**: Cozzi consulta los consejos y pasos de
+  la receta activa, sus temperaturas y tiempos documentados, y algunas
+  recomendaciones locales para corregir salsas líquidas/espesas, exceso de sal,
+  comida quemada o reseca. No usa IA externa; si la receta no contiene el dato,
+  lo indica en vez de inventarlo.
 - **Comando escrito**: una caja de texto en la pantalla ejecuta exactamente la
   misma lógica que la voz. Sirve para probar y para quien no pueda hablar.
 - **Micrófono**: en web (Chrome/Edge) escucha y ejecuta comandos con la Web
@@ -130,11 +143,13 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
   build, no funciona en Expo Go.
 - **Modo manos libres Android**: opcional dentro de “Cocina conmigo”. Usa el
   reconocedor de voz de Android en sesiones repetidas para detectar “Oye Cozzi”
-  y luego escuchar una instrucción. Puede depender de internet y consumir más
-  batería que un detector local. La escucha se detiene al salir de la pantalla,
-  minimizar la app o apagar el modo. Si una notificación interrumpe el
-  reconocimiento, Cozzi reintenta automáticamente con pausas crecientes sin
-  apagar el modo manos libres.
+  y luego escuchar una instrucción. Mientras el modo esté activado, Cozzi vuelve
+  a escuchar automáticamente después de cada comando o respuesta. Puede depender
+  de internet y consumir más batería que un detector local. Al salir de la
+  pantalla, el modo se desactiva y el micrófono se cierra; hay que activarlo de
+  nuevo al volver. También se detiene al minimizar la app. Si una notificación
+  interrumpe el reconocimiento, Cozzi reintenta automáticamente con pausas
+  crecientes sin apagar el modo manos libres.
 - Los consejos tipo "¿cómo sé que está lista?" salen del campo `tips` de cada
   receta; los sustitutos, del campo `substitute` de cada ingrediente.
 

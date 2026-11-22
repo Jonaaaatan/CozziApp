@@ -436,12 +436,20 @@ const categoryForIngredient = (ingredient) => {
   return 'Otros';
 };
 
-export function addRecipeToShoppingList(userId, recipeId) {
+export function addRecipeToShoppingList(userId, recipeId, ingredientNames) {
   initializeDatabase();
   const recipe = getStoredRecipe(recipeId, userId);
   if (!recipe) throw new Error('No se encontró la receta seleccionada.');
+  const selectedNames = ingredientNames
+    ? new Set(ingredientNames.map((name) => String(name).toLocaleLowerCase()))
+    : null;
+  const ingredients = selectedNames
+    ? recipe.ingredients.filter((item) => selectedNames.has(item.name.toLocaleLowerCase()))
+    : recipe.ingredients;
+  if (ingredients.length === 0) return;
+
   if (isWeb) {
-    recipe.ingredients.forEach((item) => {
+    ingredients.forEach((item) => {
       const ingredient = webDatabase.ingredients.find((value) => value.name.toLocaleLowerCase() === item.name.toLocaleLowerCase());
       webDatabase.shoppingListItems.push({
         id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -457,7 +465,7 @@ export function addRecipeToShoppingList(userId, recipeId) {
     return;
   }
   db.withTransactionSync(() => {
-    recipe.ingredients.forEach((item) => {
+    ingredients.forEach((item) => {
       const ingredient = db.getFirstSync('SELECT id FROM ingredients WHERE name = ? COLLATE NOCASE', item.name);
       db.runSync(
         `INSERT INTO shopping_list_items (id, user_id, ingredient_id, recipe_id, label, category)
@@ -510,6 +518,24 @@ export function toggleShoppingItem(itemId, userId, done) {
       userId,
     );
   }
+}
+
+export function deleteShoppingItem(itemId, userId) {
+  initializeDatabase();
+  if (isWeb) {
+    const index = webDatabase.shoppingListItems.findIndex(
+      (item) => item.id === itemId && item.user_id === userId,
+    );
+    if (index < 0) return false;
+    webDatabase.shoppingListItems.splice(index, 1);
+    saveWebDatabase();
+    return true;
+  }
+  return db.runSync(
+    'DELETE FROM shopping_list_items WHERE id = ? AND user_id = ?',
+    itemId,
+    userId,
+  ).changes > 0;
 }
 
 export function clearShoppingList(userId) {

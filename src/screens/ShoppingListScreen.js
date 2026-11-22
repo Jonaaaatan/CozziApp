@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text, View, StyleSheet } from 'react-native';
+import { Text, View, Pressable, StyleSheet } from 'react-native';
 import AppScreen from '../components/AppScreen';
 import CheckRow from '../components/CheckRow';
 import Button from '../components/Button';
 import SectionTitle from '../components/SectionTitle';
 import { useAuth } from '../context/AuthContext';
-import { clearShoppingList, getShoppingList, toggleShoppingItem } from '../services/remoteStorage';
+import { clearShoppingList, deleteShoppingItem, getShoppingList, toggleShoppingItem } from '../services/remoteStorage';
 import { colors } from '../theme';
 
 export default function ShoppingListScreen() {
@@ -29,6 +29,15 @@ export default function ShoppingListScreen() {
       await reload();
     } catch (e) {
       setError(`No se pudo actualizar el ingrediente: ${e.message}`);
+    }
+  };
+
+  const remove = async (id) => {
+    try {
+      await deleteShoppingItem(id, user.id);
+      await reload();
+    } catch (e) {
+      setError(`No se pudo eliminar el ingrediente: ${e.message}`);
     }
   };
 
@@ -56,12 +65,22 @@ export default function ShoppingListScreen() {
         <View key={section.category}>
           <SectionTitle>{section.category}</SectionTitle>
           {section.items.map((item) => (
-            <CheckRow
-              key={item.id}
-              label={item.label}
-              checked={item.done}
-              onPress={() => toggle(item.id, !item.done)}
-            />
+            <View key={item.id} style={s.itemRow}>
+              <CheckRow
+                label={item.label}
+                checked={item.done}
+                onPress={() => toggle(item.id, !item.done)}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Eliminar ${item.label} de la lista`}
+                onPress={() => remove(item.id)}
+                hitSlop={8}
+                style={s.remove}
+              >
+                <Text style={s.removeText}>×</Text>
+              </Pressable>
+            </View>
           ))}
         </View>
       ))}
@@ -76,6 +95,9 @@ export default function ShoppingListScreen() {
 
 const s = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  itemRow: { flexDirection: 'row', alignItems: 'center' },
+  remove: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
+  removeText: { color: colors.primary, fontSize: 22, fontWeight: '600' },
   clear: { color: colors.primary, fontSize: 12, fontWeight: '700' },
   empty: { color: colors.textMuted, fontSize: 13, marginTop: 8 },
   error: { color: colors.primary, fontSize: 12, marginTop: 8 },
