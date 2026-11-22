@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, Text, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Text, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import SideMenu from './SideMenu';
@@ -15,25 +15,34 @@ export default function AppScreen({ children, menu = false, back = false, bottom
 
   return (
     <SafeAreaView style={s.safe}>
-      {(menu || back) && (
-        <View style={s.header}>
-          {back ? (
-            <Pressable onPress={() => nav.goBack()} hitSlop={12}><Text style={s.back}>←</Text></Pressable>
-          ) : (
-            <Pressable onPress={() => setOpen(true)} hitSlop={12} style={s.burger}>
-              <View style={s.line} /><View style={s.line} /><View style={s.line} />
-            </Pressable>
-          )}
-        </View>
-      )}
-      <Body
+      <KeyboardAvoidingView
         style={s.flex}
-        contentContainerStyle={scroll ? [s.content, contentStyle] : undefined}
-        keyboardShouldPersistTaps="handled"
+        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
       >
-        {scroll ? children : <View style={[s.content, contentStyle]}>{children}</View>}
-      </Body>
-      {bottomBar && <BottomBar />}
+        {(menu || back) && (
+          <View style={s.header}>
+            {back ? (
+              <Pressable onPress={() => nav.goBack()} hitSlop={12}><Text style={s.back}>←</Text></Pressable>
+            ) : (
+              <Pressable onPress={() => setOpen(true)} hitSlop={12} style={s.burger}>
+                <View style={s.line} /><View style={s.line} /><View style={s.line} />
+              </Pressable>
+            )}
+          </View>
+        )}
+        <Body
+          style={s.flex}
+          contentContainerStyle={scroll ? [s.content, contentStyle] : undefined}
+          {...(scroll ? {
+            keyboardShouldPersistTaps: 'handled',
+            keyboardDismissMode: Platform.OS === 'ios' ? 'interactive' : 'on-drag',
+            automaticallyAdjustKeyboardInsets: Platform.OS === 'ios',
+          } : {})}
+        >
+          {scroll ? children : <View style={[s.content, contentStyle]}>{children}</View>}
+        </Body>
+        {bottomBar && <BottomBar />}
+      </KeyboardAvoidingView>
       {menu && <SideMenu visible={open} onClose={() => setOpen(false)} />}
     </SafeAreaView>
   );

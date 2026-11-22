@@ -82,6 +82,7 @@ export function initializeDatabase() {
       recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
       ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
       quantity TEXT NOT NULL DEFAULT '',
+      allergen TEXT,
       position INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (recipe_id, ingredient_id)
     );
@@ -95,6 +96,19 @@ export function initializeDatabase() {
       done INTEGER NOT NULL DEFAULT 0
     );
   `);
+
+  const recipeIngredientColumns = db.getAllSync('PRAGMA table_info(recipe_ingredients)');
+  if (!recipeIngredientColumns.some((column) => column.name === 'allergen')) {
+    db.withTransactionSync(() => {
+      db.execSync('ALTER TABLE recipe_ingredients ADD COLUMN allergen TEXT');
+      db.runSync(`UPDATE recipe_ingredients
+        SET allergen = (
+          SELECT ingredients.allergen
+          FROM ingredients
+          WHERE ingredients.id = recipe_ingredients.ingredient_id
+        )`);
+    });
+  }
 
   const count = db.getFirstSync('SELECT COUNT(*) AS count FROM recipes').count;
   if (count === 0) {
@@ -169,10 +183,12 @@ function saveRecipeRows(recipe, ownerId = null) {
     );
     const ingredient = db.getFirstSync('SELECT id FROM ingredients WHERE name = ? COLLATE NOCASE', name);
     db.runSync(
-      'INSERT OR REPLACE INTO recipe_ingredients (recipe_id, ingredient_id, quantity, position) VALUES (?, ?, ?, ?)',
+      `INSERT OR REPLACE INTO recipe_ingredients
+        (recipe_id, ingredient_id, quantity, allergen, position) VALUES (?, ?, ?, ?, ?)`,
       recipe.id,
       ingredient.id,
       item.qty || '',
+      item.allergen || null,
       position,
     );
   });
@@ -215,6 +231,7 @@ function saveWebRecipeRows(recipe, ownerId = null) {
       recipe_id: row.id,
       ingredient_id: ingredient.id,
       quantity: item.qty || '',
+      allergen: item.allergen || null,
       position,
     });
   });
@@ -231,7 +248,9 @@ function readRecipe(row) {
         return {
           name: ingredient.name,
           qty: item.quantity,
-          allergen: ingredient.allergen,
+          allergen: Object.prototype.hasOwnProperty.call(item, 'allergen')
+            ? item.allergen
+            : ingredient.allergen,
           substitutable: Boolean(ingredient.substitutable),
           substitute: ingredient.substitute,
         };
@@ -239,7 +258,7 @@ function readRecipe(row) {
     return { ...row, ingredients };
   }
   const ingredients = db.getAllSync(
-    `SELECT i.name, ri.quantity AS qty, i.allergen, i.substitutable, i.substitute
+    `SELECT i.name, ri.quantity AS qty, ri.allergen, i.substitutable, i.substitute
      FROM recipe_ingredients ri
      JOIN ingredients i ON i.id = ri.ingredient_id
      WHERE ri.recipe_id = ? ORDER BY ri.position`,

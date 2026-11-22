@@ -232,7 +232,7 @@ export function AuthProvider({ children }) {
         email: GUEST_EMAIL,
         isGuest: true,
         name: 'Invitado',
-        allergies: [],
+        allergies: Array.isArray(saved.allergies) ? saved.allergies : [],
         favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
         history: Array.isArray(saved.history) ? saved.history : [],
       };
@@ -325,8 +325,19 @@ export function AuthProvider({ children }) {
     async updateUser(patch) {
       const current = userRef.current;
       if (!current) return null;
-      if (current.isGuest) return current;
       const changes = typeof patch === 'function' ? patch(current) : patch;
+      if (current.isGuest) {
+        if (!Object.prototype.hasOwnProperty.call(changes, 'allergies')) return current;
+        const nextUser = { ...current, allergies: changes.allergies };
+        await setJSON(GUEST_DATA_KEY, {
+          favorites: current.favorites,
+          history: current.history,
+          allergies: nextUser.allergies,
+        });
+        userRef.current = nextUser;
+        setUser(nextUser);
+        return nextUser;
+      }
       const profileChanges = {};
       if (Object.prototype.hasOwnProperty.call(changes, 'name')) profileChanges.name = changes.name;
       if (Object.prototype.hasOwnProperty.call(changes, 'allergies')) profileChanges.allergies = changes.allergies;
@@ -351,7 +362,11 @@ export function AuthProvider({ children }) {
           ? current.favorites.filter((id) => id !== recipeId)
           : [...current.favorites, recipeId];
         const nextUser = { ...current, favorites };
-        await setJSON(GUEST_DATA_KEY, { favorites, history: current.history });
+        await setJSON(GUEST_DATA_KEY, {
+          favorites,
+          history: current.history,
+          allergies: current.allergies,
+        });
         userRef.current = nextUser;
         setUser(nextUser);
         return nextUser;
@@ -383,7 +398,11 @@ export function AuthProvider({ children }) {
         };
         const history = [...current.history, historyItem];
         const nextUser = { ...current, history };
-        await setJSON(GUEST_DATA_KEY, { favorites: current.favorites, history });
+        await setJSON(GUEST_DATA_KEY, {
+          favorites: current.favorites,
+          history,
+          allergies: current.allergies,
+        });
         userRef.current = nextUser;
         setUser(nextUser);
         return nextUser;

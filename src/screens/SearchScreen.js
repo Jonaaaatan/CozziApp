@@ -212,6 +212,7 @@ export default function SearchScreen({ navigation }) {
         <RecipeRow
           key={recipe.id}
           title={recipe.title}
+          category={recipe.category}
           subtitle={`${recipe.category} · ${recipe.difficulty} · ${recipe.time} min · ${recipe.servings} porciones`}
           onPress={() => navigation.navigate(ROUTES.RECIPE, { recipeId: recipe.id })}
         />

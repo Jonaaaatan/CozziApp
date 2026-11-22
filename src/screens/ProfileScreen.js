@@ -44,14 +44,14 @@ export default function ProfileScreen({ navigation }) {
       : [...selected, allergy]);
   };
   const saveProfile = async () => {
-    if (name.trim().length < 2) {
+    if (!user.isGuest && name.trim().length < 2) {
       setProfileError('Escribe un nombre de al menos 2 caracteres.');
       return;
     }
     setSaving(true);
     setProfileError('');
     try {
-      await updateUser({ name: name.trim(), allergies });
+      await updateUser(user.isGuest ? { allergies } : { name: name.trim(), allergies });
       setEditing(false);
     } catch (error) {
       setProfileError(`No se pudo guardar el perfil: ${error.message}`);
@@ -64,18 +64,25 @@ export default function ProfileScreen({ navigation }) {
     <AppScreen menu>
       <View style={s.avatar} />
       <Text style={s.name}>{user.isGuest ? 'Invitado' : user.name}</Text>
-      {!user.isGuest && !editing && (
-        <Button title="Editar perfil" variant="outline" onPress={beginEdit} style={s.editButton} />
+      {!editing && (
+        <Button
+          title={user.isGuest ? 'Configurar alergias' : 'Editar perfil'}
+          variant="outline"
+          onPress={beginEdit}
+          style={s.editButton}
+        />
       )}
-      {!user.isGuest && editing && (
+      {editing && (
         <View style={s.editor}>
-          <SectionTitle>Editar perfil</SectionTitle>
-          <Input
-            placeholder="Nombre"
-            autoCapitalize="words"
-            value={name}
-            onChangeText={setName}
-          />
+          <SectionTitle>{user.isGuest ? 'Configurar alergias' : 'Editar perfil'}</SectionTitle>
+          {!user.isGuest && (
+            <Input
+              placeholder="Nombre"
+              autoCapitalize="words"
+              value={name}
+              onChangeText={setName}
+            />
+          )}
           <SectionTitle>Alergias</SectionTitle>
           <View style={s.row}>
             {allergyOptions.map((allergy) => (
@@ -118,7 +125,7 @@ export default function ProfileScreen({ navigation }) {
         ))}
       </View>
 
-      {!user.isGuest && !editing && (
+      {!editing && (
         <>
           <SectionTitle>Alergias</SectionTitle>
           <View style={s.row}>

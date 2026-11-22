@@ -12,11 +12,33 @@ import { useCooking, remainingSeconds, formatTime } from '../context/CookingCont
 import { parseCommand } from '../utils/voiceCommands';
 import { answerCulinaryQuestion } from '../utils/culinaryAnswers';
 import { scaleQty } from '../utils/quantities';
-import { notify } from '../utils/notify';
+import { confirmChoice, notify } from '../utils/notify';
 import { speak, stopSpeaking, createRecognizer, isRecognitionSupported } from '../services/voice';
 import useHandsFreeVoice from '../hooks/useHandsFreeVoice';
 import { ROUTES } from '../navigation/routes';
 import { colors, radius } from '../theme';
+
+const normalizeAllergen = (value) => String(value || '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .trim()
+  .toLocaleLowerCase();
+
+function getAllergyConflicts(recipe, allergies) {
+  const selected = new Map((allergies || []).map((allergy) => [normalizeAllergen(allergy), allergy]));
+  const conflicts = new Map();
+  for (const ingredient of recipe.ingredients || []) {
+    const tags = String(ingredient.allergen || '').split(/[,;/]/);
+    for (const tag of tags) {
+      const allergy = selected.get(normalizeAllergen(tag));
+      if (!allergy) continue;
+      if (!conflicts.has(allergy)) conflicts.set(allergy, []);
+      const ingredients = conflicts.get(allergy);
+      if (!ingredients.includes(ingredient.name)) ingredients.push(ingredient.name);
+    }
+  }
+  return [...conflicts].map(([allergy, ingredients]) => ({ allergy, ingredients }));
+}
 
 export default function CookWithMeScreen({ route, navigation }) {
   const { user } = useAuth();
@@ -42,23 +64,49 @@ export default function CookWithMeScreen({ route, navigation }) {
   useEffect(() => {
     let active = true;
     setRecipe(null);
-    getRecipeById(recipeId, user.id)
-      .then((storedRecipe) => {
+    const prepareRecipe = async (resolved, recipeLoadError = '') => {
+      if (!active) return;
+      setRecipe(resolved);
+      setLoadError(recipeLoadError || (resolved ? '' : 'No se encontró esta receta.'));
+      if (!resolved) return;
+      const conflicts = getAllergyConflicts(resolved, user.allergies);
+      if (conflicts.length) {
+        const details = conflicts
+          .map(({ allergy, ingredients }) => `${allergy}: ${ingredients.join(', ')}`)
+          .join('\n');
+        const confirmed = await confirmChoice(
+          'Alerta de alergia',
+          `${resolved.title} contiene ingredientes asociados con tus alergias:\n${details}\n\nConsumirlos puede provocar una reacción alérgica. ¿Quieres continuar de todos modos?`,
+          { cancelText: 'Volver', confirmText: 'Continuar' },
+        );
         if (!active) return;
-        const resolved = storedRecipe || recipes.find((item) => item.id === recipeId) || null;
-        setRecipe(resolved);
-        setLoadError(resolved ? '' : 'No se encontró esta receta.');
-        if (resolved) cooking.startCooking(recipeId, resolved);
-      })
-      .catch((error) => {
-        if (!active) return;
-        const localRecipe = recipes.find((item) => item.id === recipeId) || null;
-        setRecipe(localRecipe);
-        setLoadError(`No se pudo cargar desde Supabase: ${error.message}`);
-        if (localRecipe) cooking.startCooking(recipeId, localRecipe);
-      });
+        if (!confirmed) {
+          navigation.goBack();
+          return;
+        }
+      }
+      cooking.startCooking(recipeId, resolved);
+    };
+
+    const loadAndPrepareRecipe = async () => {
+      let storedRecipe;
+      let recipeLoadError = '';
+      try {
+        storedRecipe = await getRecipeById(recipeId, user.id);
+      } catch (error) {
+        recipeLoadError = `No se pudo cargar desde Supabase: ${error.message}`;
+      }
+      if (!active) return;
+      const resolved = storedRecipe || recipes.find((item) => item.id === recipeId) || null;
+      await prepareRecipe(resolved, recipeLoadError);
+    };
+    void loadAndPrepareRecipe().catch((error) => {
+      if (!active) return;
+      setLoadError(`No se pudo iniciar la receta: ${error.message}`);
+      notify('No se pudo iniciar la receta', error.message);
+    });
     return () => { active = false; };
-  }, [recipeId, user.id]);
+  }, [recipeId, user.id, user.allergies]);
 
   const total = recipe?.steps.length || 1;
   const step = session?.step ?? 0;

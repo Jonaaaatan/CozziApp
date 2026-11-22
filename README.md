@@ -73,7 +73,7 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
 - Puedes continuar como **invitado** sin crear una cuenta. El catálogo, las
   recetas propias, los favoritos, el historial, las compras y la cocina se
   guardan localmente en ese dispositivo; no se sincronizan con Supabase ni con
-  una cuenta. El perfil de invitado es de solo lectura y no incluye alergias.
+  una cuenta. El perfil de invitado permite configurar alergias localmente.
 - La sesión persiste con AsyncStorage en iOS/Android y el almacenamiento web
   del navegador.
 - El catálogo, las recetas propias y la lista de compras usan tablas remotas con
@@ -82,14 +82,24 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
   una Secret key en la app.
 - Las migraciones SQL crean las tablas, las políticas RLS, el perfil al
   registrarse y guardan atómicamente las recetas propias.
+- Para actualizar Supabase con nuevas migraciones, ejecuta `supabase db push`
+  desde el proyecto vinculado o aplica el archivo SQL correspondiente desde el
+  editor SQL del dashboard.
 - Las sesiones activas de cocina y temporizadores siguen en almacenamiento local.
 - Las cuentas locales anteriores no se convierten automáticamente en cuentas
   Supabase; cada persona debe registrarse de nuevo.
 - Al crear o editar una receta propia se puede elegir **Comida** o **Postre**;
-  la selección define el icono que aparece en sus filas y en el detalle.
+  cada platillo usa una ilustración distinta en sus filas y en el detalle.
+- Al crear o editar una receta propia se elige cuántos pasos tendrá y se escribe
+  cada instrucción en su propio campo.
+- En las recetas propias se pueden marcar uno o más alérgenos para cada
+  ingrediente; se usan en la advertencia antes de cocinar.
 - El formulario de receta permite guardar tiempo de preparación, dificultad
   (Fácil, Media o Difícil) y porciones; valida rangos razonables antes de guardar.
-- El perfil permite editar el nombre y las alergias de cuentas registradas.
+- El perfil permite editar el nombre y las alergias de cuentas registradas; los
+  invitados también pueden configurar alergias, guardadas localmente.
+- Antes de iniciar una receta, Cozzi advierte si sus ingredientes coinciden con
+  las alergias del perfil y pregunta si se desea continuar.
 - En "Cocina conmigo" se ajustan las porciones con controles en pantalla y se
   muestran las cantidades recalculadas.
 - La búsqueda admite texto o voz y filtros combinables por tiempo, dificultad,

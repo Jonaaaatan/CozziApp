@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import AppScreen from '../components/AppScreen';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCooking } from '../context/CookingContext';
 import { ROUTES } from '../navigation/routes';
 import { addRecipeToShoppingList, getRecipeById } from '../services/remoteStorage';
-import { recipeImageForCategory } from '../utils/recipeImages';
+import { recipeIllustrationFor } from '../utils/recipeIllustrations';
 import { notify } from '../utils/notify';
 import { colors, radius } from '../theme';
 
@@ -84,10 +84,12 @@ export default function RecipeDetailScreen({ route, navigation }) {
     );
   }
 
+  const illustration = recipeIllustrationFor(recipe.title, recipe.category);
+
   return (
     <AppScreen back>
-      <View style={s.photo}>
-        <Image source={recipeImageForCategory(recipe.category)} style={s.photoImage} resizeMode="contain" />
+      <View style={[s.photo, { backgroundColor: illustration.backgroundColor }]}>
+        <Text style={s.photoIllustration}>{illustration.emoji}</Text>
         <Pressable style={s.heart} onPress={changeFavorite} accessibilityLabel="Cambiar favorito">
           <Text style={{ color: colors.primary }}>{fav ? '♥' : '♡'}</Text>
         </Pressable>
@@ -133,9 +135,9 @@ export default function RecipeDetailScreen({ route, navigation }) {
 }
 
 const s = StyleSheet.create({
-  photo: { height: 260, borderRadius: radius.md, backgroundColor: '#fff', marginTop: 8, alignItems: 'flex-end', padding: 10, overflow: 'hidden' },
-  photoImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
-  heart: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#fff', borderWidth: 1.5, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  photo: { height: 220, borderRadius: radius.md, marginTop: 8, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  photoIllustration: { fontSize: 88 },
+  heart: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: '#fff', borderWidth: 1.5, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 20, fontWeight: '800', color: colors.text, marginTop: 14, marginBottom: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
   allergen: { color: colors.primary, fontSize: 11, fontStyle: 'italic' },
