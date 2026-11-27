@@ -77,8 +77,10 @@ export default function SearchScreen({ navigation }) {
 
     if (excludeAllergies && user.allergies.length) {
       const allergies = new Set(user.allergies.map(normalize));
-      list = list.filter((recipe) => !recipe.ingredients.some(
-        (ingredient) => ingredient.allergen && allergies.has(normalize(ingredient.allergen)),
+      list = list.filter((recipe) => !recipe.ingredients.some((ingredient) =>
+        String(ingredient.allergen || '')
+          .split(/[,;/]/)
+          .some((allergen) => allergies.has(normalize(allergen))),
       ));
     }
 

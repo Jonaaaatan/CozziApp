@@ -97,7 +97,11 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
 - El formulario de receta permite guardar tiempo de preparación, dificultad
   (Fácil, Media o Difícil) y porciones; valida rangos razonables antes de guardar.
 - El perfil permite editar el nombre y las alergias de cuentas registradas; los
-  invitados también pueden configurar alergias, guardadas localmente.
+  invitados también pueden personalizar su nombre y alergias, guardadas localmente.
+- En el perfil se pueden agregar alergias personalizadas además de las opciones
+  predefinidas, y quitar las que ya no se necesiten.
+- El perfil permite eliminar la cuenta registrada y sus datos remotos. La
+  eliminación de perfiles de invitado borra sus datos locales de ese dispositivo.
 - Antes de iniciar una receta, Cozzi advierte si sus ingredientes coinciden con
   las alergias del perfil y pregunta si se desea continuar.
 - En "Cocina conmigo" se ajustan las porciones con controles en pantalla y se
@@ -279,3 +283,20 @@ Para recuperar contraseñas, agrega `cozzi://reset-password` a **Authentication
 `http://localhost:8081/**`; en producción agrega el origen web correspondiente.
 El esquema `cozzi` está declarado en `app.json`, por lo que cambiarlo requiere
 recompilar la aplicación nativa.
+
+Para habilitar la eliminación de cuentas registradas, configura la clave
+`SUPABASE_SERVICE_ROLE_KEY` como secreto del proyecto (nunca en `.env.local` ni
+en la app) y despliega la función:
+
+```bash
+supabase secrets set SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+supabase functions deploy delete-account
+```
+
+Reemplaza `your-service-role-key` por la clave de servicio del proyecto y
+ejecuta los comandos desde el proyecto vinculado a Supabase.
+
+La función valida la sesión del usuario antes de eliminar su cuenta de Auth;
+las relaciones del esquema borran en cascada su perfil, recetas propias,
+favoritos, historial y lista de compras. La clave de servicio solo se usa en
+el entorno seguro de Supabase.

@@ -567,6 +567,27 @@ export function clearShoppingList(userId) {
   db.runSync('DELETE FROM shopping_list_items WHERE user_id = ?', userId);
 }
 
+export async function deleteGuestData() {
+  initializeDatabase();
+  if (isWeb) {
+    const guestRecipeIds = new Set(
+      webDatabase.recipes.filter((recipe) => recipe.owner_id === GUEST_USER_ID).map((recipe) => recipe.id),
+    );
+    webDatabase.users = webDatabase.users.filter((user) => user.id !== GUEST_USER_ID);
+    webDatabase.recipes = webDatabase.recipes.filter((recipe) => recipe.owner_id !== GUEST_USER_ID);
+    webDatabase.recipeIngredients = webDatabase.recipeIngredients.filter(
+      (item) => !guestRecipeIds.has(item.recipe_id),
+    );
+    webDatabase.shoppingListItems = webDatabase.shoppingListItems.filter(
+      (item) => item.user_id !== GUEST_USER_ID,
+    );
+    saveWebDatabase();
+  } else {
+    db.runSync('DELETE FROM users WHERE id = ?', GUEST_USER_ID);
+  }
+  await AsyncStorage.removeItem('cozzi:guest:data');
+}
+
 // Persistencia auxiliar para sesiones de cocina, que aún usan documentos JSON.
 export async function getJSON(key, fallback = null) {
   const raw = await AsyncStorage.getItem(key);

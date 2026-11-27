@@ -2,13 +2,52 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { Linking, Platform } from 'react-native';
 import { supabase } from '../services/supabase';
 import { clearRecipeCache } from '../services/remoteStorage';
-import { ensureGuestUser, getJSON, GUEST_USER_ID, setJSON } from '../services/storage';
+import { deleteGuestData, ensureGuestUser, getJSON, GUEST_USER_ID, removeKey, setJSON } from '../services/storage';
+import { cancelTimerNotification } from '../services/timerNotifications';
 
 const AuthContext = createContext(null);
 const GUEST_DATA_KEY = 'cozzi:guest:data';
 const GUEST_EMAIL = 'guest@cozzi.local';
 
 const normEmail = (email) => String(email || '').trim().toLowerCase();
+const cookingSessionsKey = (email) => `cozzi:sessions:${email}`;
+const guestDataFor = (user, changes = {}) => ({
+  name: changes.name ?? user.name,
+  favorites: changes.favorites ?? user.favorites,
+  history: changes.history ?? user.history,
+  allergies: changes.allergies ?? user.allergies,
+});
+
+async function clearLocalCookingData(email) {
+  const key = cookingSessionsKey(email);
+  const warnings = [];
+  let notificationIds = [];
+  try {
+    const sessions = await getJSON(key, {});
+    notificationIds = [...new Set(Object.values(sessions || {}).flatMap((session) =>
+      Array.isArray(session?.timers)
+        ? session.timers.map((timer) => timer.notificationId || timer.id).filter(Boolean)
+        : [],
+    ))];
+  } catch (error) {
+    warnings.push(`No se pudieron leer los temporizadores locales: ${error.message}`);
+  }
+
+  try {
+    await removeKey(key);
+  } catch (error) {
+    warnings.push(`No se pudieron borrar las sesiones locales: ${error.message}`);
+  }
+
+  const results = await Promise.allSettled(notificationIds.map(cancelTimerNotification));
+  results.forEach((result) => {
+    if (result.status === 'rejected') {
+      warnings.push(`No se pudo cancelar un aviso local: ${result.reason?.message || result.reason}`);
+    }
+  });
+  return warnings;
+}
+
 const recoveryLinkParams = (url) => {
   let parsed;
   try {
@@ -231,7 +270,7 @@ export function AuthProvider({ children }) {
         id: GUEST_USER_ID,
         email: GUEST_EMAIL,
         isGuest: true,
-        name: 'Invitado',
+        name: saved.name || 'Invitado',
         allergies: Array.isArray(saved.allergies) ? saved.allergies : [],
         favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
         history: Array.isArray(saved.history) ? saved.history : [],
@@ -322,18 +361,37 @@ export function AuthProvider({ children }) {
       setPasswordRecoveryStatus('idle');
     },
 
+    async deleteAccount() {
+      const current = userRef.current;
+      if (!current) throw new Error('No hay una cuenta activa para eliminar.');
+
+      if (current.isGuest) {
+        await deleteGuestData();
+      } else {
+        const { error } = await supabase.functions.invoke('delete-account');
+        if (error) throw error;
+      }
+
+      const warnings = await clearLocalCookingData(current.email);
+      if (!current.isGuest) {
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
+        if (error) warnings.push(`No se pudo cerrar la sesión local: ${error.message}`);
+      }
+      clearRecipeCache();
+      userRef.current = null;
+      setUser(null);
+      setPasswordRecoveryError('');
+      setPasswordRecoveryStatus('idle');
+      return { warning: warnings.join('\n') };
+    },
+
     async updateUser(patch) {
       const current = userRef.current;
       if (!current) return null;
       const changes = typeof patch === 'function' ? patch(current) : patch;
       if (current.isGuest) {
-        if (!Object.prototype.hasOwnProperty.call(changes, 'allergies')) return current;
-        const nextUser = { ...current, allergies: changes.allergies };
-        await setJSON(GUEST_DATA_KEY, {
-          favorites: current.favorites,
-          history: current.history,
-          allergies: nextUser.allergies,
-        });
+        const nextUser = { ...current, ...changes };
+        await setJSON(GUEST_DATA_KEY, guestDataFor(nextUser));
         userRef.current = nextUser;
         setUser(nextUser);
         return nextUser;
@@ -362,11 +420,7 @@ export function AuthProvider({ children }) {
           ? current.favorites.filter((id) => id !== recipeId)
           : [...current.favorites, recipeId];
         const nextUser = { ...current, favorites };
-        await setJSON(GUEST_DATA_KEY, {
-          favorites,
-          history: current.history,
-          allergies: current.allergies,
-        });
+        await setJSON(GUEST_DATA_KEY, guestDataFor(nextUser));
         userRef.current = nextUser;
         setUser(nextUser);
         return nextUser;
@@ -398,11 +452,7 @@ export function AuthProvider({ children }) {
         };
         const history = [...current.history, historyItem];
         const nextUser = { ...current, history };
-        await setJSON(GUEST_DATA_KEY, {
-          favorites: current.favorites,
-          history,
-          allergies: current.allergies,
-        });
+        await setJSON(GUEST_DATA_KEY, guestDataFor(nextUser));
         userRef.current = nextUser;
         setUser(nextUser);
         return nextUser;
