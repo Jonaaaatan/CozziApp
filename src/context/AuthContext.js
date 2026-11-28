@@ -48,6 +48,19 @@ async function clearLocalCookingData(email) {
   return warnings;
 }
 
+async function getFunctionErrorMessage(error) {
+  const response = error.context;
+  if (!response || typeof response.clone !== 'function') return error.message;
+
+  try {
+    const body = await response.clone().json();
+    return body.error || body.message || error.message;
+  } catch {
+    const body = await response.clone().text();
+    return body || error.message;
+  }
+}
+
 const recoveryLinkParams = (url) => {
   let parsed;
   try {
@@ -369,7 +382,9 @@ export function AuthProvider({ children }) {
         await deleteGuestData();
       } else {
         const { error } = await supabase.functions.invoke('delete-account');
-        if (error) throw error;
+        if (error) {
+          throw new Error(`No se pudo eliminar la cuenta: ${await getFunctionErrorMessage(error)}`);
+        }
       }
 
       const warnings = await clearLocalCookingData(current.email);

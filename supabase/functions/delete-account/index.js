@@ -29,6 +29,7 @@ Deno.serve(async (request) => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!supabaseUrl || !serviceRoleKey) {
+    console.error('delete-account: required Supabase environment variables are missing');
     return respond(500, { error: 'Account deletion is not configured' });
   }
 
@@ -42,7 +43,8 @@ Deno.serve(async (request) => {
 
   const { error: deleteError } = await supabase.auth.admin.deleteUser(user.id);
   if (deleteError) {
-    return respond(500, { error: 'The account could not be deleted' });
+    console.error('delete-account: auth.admin.deleteUser failed', deleteError.message);
+    return respond(500, { error: deleteError.message });
   }
 
   return respond(200, { success: 'Account deleted' });
