@@ -40,7 +40,7 @@ en `package.json` son:
 | Paquete | Uso |
 |---|---|
 | `@react-navigation/native`, `@react-navigation/native-stack`, `react-native-screens`, `react-native-safe-area-context` | Navegación (el esqueleto las usaba pero no estaban en `package.json`) |
-| `expo-sqlite` | Almacenamiento local anterior, conservado para una futura migración |
+| `expo-sqlite` | Almacenamiento relacional local de invitados en Android/iOS; en web se usa `localStorage` |
 | `@react-native-async-storage/async-storage` | Sesión de Supabase y sesiones locales de cocina |
 | `expo-speech` | Leer los pasos en voz alta |
 | `expo-notifications` | Avisos locales de temporizadores en segundo plano |
@@ -71,10 +71,10 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
 - **Registro e inicio de sesión** usan Supabase Auth. El perfil, las alergias,
   los favoritos y el historial se consultan y guardan en Supabase.
 - Puedes continuar como **invitado** sin crear una cuenta. El catálogo, las
-  recetas propias, la despensa, los favoritos, el historial, las compras y la
-  cocina se guardan localmente en ese dispositivo; no se sincronizan con
-  Supabase ni con una cuenta. El perfil de invitado permite configurar alergias
-  localmente.
+  recetas propias, la despensa, los favoritos, el historial, las compras y el
+  perfil se guardan localmente. Al iniciar sesión posteriormente, Cozzi ofrece
+  importar esos datos a la cuenta; las sesiones de cocina y los temporizadores
+  permanecen en el dispositivo.
 - La sesión persiste con AsyncStorage en iOS/Android y el almacenamiento web
   del navegador.
 - El catálogo, las recetas propias, la lista de compras y la despensa personal
