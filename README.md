@@ -71,13 +71,14 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
 - **Registro e inicio de sesión** usan Supabase Auth. El perfil, las alergias,
   los favoritos y el historial se consultan y guardan en Supabase.
 - Puedes continuar como **invitado** sin crear una cuenta. El catálogo, las
-  recetas propias, los favoritos, el historial, las compras y la cocina se
-  guardan localmente en ese dispositivo; no se sincronizan con Supabase ni con
-  una cuenta. El perfil de invitado permite configurar alergias localmente.
+  recetas propias, la despensa, los favoritos, el historial, las compras y la
+  cocina se guardan localmente en ese dispositivo; no se sincronizan con
+  Supabase ni con una cuenta. El perfil de invitado permite configurar alergias
+  localmente.
 - La sesión persiste con AsyncStorage en iOS/Android y el almacenamiento web
   del navegador.
-- El catálogo, las recetas propias y la lista de compras usan tablas remotas con
-  políticas Row Level Security (RLS).
+- El catálogo, las recetas propias, la lista de compras y la despensa personal
+  usan tablas remotas con políticas Row Level Security (RLS).
 - La URL y la publishable key se configuran en `.env.local`; nunca se incluye
   una Secret key en la app.
 - Las migraciones SQL crean las tablas, las políticas RLS, el perfil al
@@ -108,9 +109,10 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
   muestran las cantidades recalculadas.
 - La búsqueda admite texto o voz y filtros combinables por tiempo, dificultad,
   tipo de comida, porciones mínimas y alérgenos del perfil.
-- "¿Qué puedo cocinar?" muestra todas las recetas que coinciden con los
-  ingredientes disponibles y permite agregar los faltantes de cada receta a
-  la lista de compras.
+- "¿Qué puedo cocinar?" permite administrar una despensa personal (agregar,
+  consultar, editar y eliminar ingredientes). Las sugerencias combinan los
+  ingredientes guardados con los que se escriben para una búsqueda puntual; se
+  pueden agregar los faltantes de cada receta a la lista de compras.
 - En el detalle de una receta se marcan los ingredientes que ya se tienen; solo
   los faltantes se agregan a la lista. Los elementos se pueden marcar como
   comprados o eliminar individualmente.
@@ -171,6 +173,13 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
 De 5 a **17 recetas completas** (ingredientes con alérgenos y sustitutos, pasos,
 temporizadores y consejos): 3 desayunos, 7 comidas, 2 cenas y 5 postres.
 Se agregan en `mock.js` con el mismo formato (está documentado arriba del archivo).
+
+### Despensa personal — `pantry_items`
+- CRUD de ingredientes disponibles con nombre y cantidad opcional.
+- Las cuentas registradas guardan su despensa en Supabase con RLS; los invitados
+  la guardan localmente en SQLite o en el almacenamiento web.
+- "¿Qué puedo cocinar?" usa la despensa guardada junto con ingredientes escritos
+  para generar sugerencias de recetas.
 
 ### Rangos y logros — `src/utils/ranks.js`
 Se calculan **solo con el historial** de recetas completadas, como en la propuesta:
@@ -263,6 +272,10 @@ en orden desde el SQL Editor de Supabase:
 1. `supabase/migrations/20261114224400_initial_schema.sql`
 2. `supabase/migrations/20261114230500_seed_recipes.sql` (carga el catálogo y
    crea la función transaccional para guardar recetas propias).
+3. `supabase/migrations/20261122204700_fix_save_user_recipe_ambiguous_column.sql`
+   (corrige la función para guardar recetas propias).
+4. `supabase/migrations/20261127193000_create_pantry_items.sql` (crea la
+   despensa personal con políticas RLS).
 
 La base de datos actual contiene tablas anteriores con nombres en español, como
 `perfiles` y `recetas`; la app consulta tablas en inglés, como `profiles` y

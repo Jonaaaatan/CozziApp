@@ -40,7 +40,9 @@ export function initializeDatabase() {
       recipes: [],
       recipeIngredients: [],
       shoppingListItems: [],
+      pantryItems: [],
     };
+    if (!Array.isArray(webDatabase.pantryItems)) webDatabase.pantryItems = [];
     if (!raw) seedRecipes.forEach((recipe) => saveWebRecipeRows(recipe));
     initialized = true;
     return;
@@ -94,6 +96,13 @@ export function initializeDatabase() {
       label TEXT NOT NULL,
       category TEXT NOT NULL DEFAULT 'Otros',
       done INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS pantry_items (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL COLLATE NOCASE,
+      quantity TEXT NOT NULL DEFAULT '',
+      UNIQUE (user_id, name)
     );
   `);
 
@@ -567,6 +576,108 @@ export function clearShoppingList(userId) {
   db.runSync('DELETE FROM shopping_list_items WHERE user_id = ?', userId);
 }
 
+const normalizePantryName = (name) => String(name || '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .trim()
+  .toLocaleLowerCase();
+
+const validatePantryItem = ({ name, quantity = '' }) => {
+  const normalizedName = String(name || '').trim();
+  if (!normalizedName) throw new Error('Escribe el nombre del ingrediente.');
+  return { name: normalizedName, quantity: String(quantity || '').trim() };
+};
+
+const pantryItemId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+function assertUniquePantryName(userId, name, excludeId) {
+  const normalizedName = normalizePantryName(name);
+  const items = isWeb
+    ? webDatabase.pantryItems.filter((item) => item.user_id === userId)
+    : db.getAllSync('SELECT id, name FROM pantry_items WHERE user_id = ?', userId);
+  if (items.some((item) =>
+    item.id !== excludeId && normalizePantryName(item.name) === normalizedName,
+  )) {
+    throw new Error('Ese ingrediente ya está en tu despensa.');
+  }
+}
+
+export function getPantryItems(userId) {
+  initializeDatabase();
+  if (isWeb) {
+    return webDatabase.pantryItems
+      .filter((item) => item.user_id === userId)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(({ id, name, quantity }) => ({ id, name, quantity }));
+  }
+  return db.getAllSync(
+    'SELECT id, name, quantity FROM pantry_items WHERE user_id = ? ORDER BY name COLLATE NOCASE',
+    userId,
+  );
+}
+
+export function addPantryItem(userId, input) {
+  initializeDatabase();
+  const item = validatePantryItem(input);
+  assertUniquePantryName(userId, item.name);
+  const saved = { id: pantryItemId(), ...item };
+  if (isWeb) {
+    webDatabase.pantryItems.push({ ...saved, user_id: userId });
+    saveWebDatabase();
+    return saved;
+  }
+  db.runSync(
+    'INSERT INTO pantry_items (id, user_id, name, quantity) VALUES (?, ?, ?, ?)',
+    saved.id,
+    userId,
+    saved.name,
+    saved.quantity,
+  );
+  return saved;
+}
+
+export function updatePantryItem(userId, itemId, input) {
+  initializeDatabase();
+  const item = validatePantryItem(input);
+  assertUniquePantryName(userId, item.name, itemId);
+  if (isWeb) {
+    const stored = webDatabase.pantryItems.find(
+      (entry) => entry.id === itemId && entry.user_id === userId,
+    );
+    if (!stored) throw new Error('No se encontró el ingrediente en tu despensa.');
+    Object.assign(stored, item);
+    saveWebDatabase();
+    return { id: stored.id, name: stored.name, quantity: stored.quantity };
+  }
+  const result = db.runSync(
+    'UPDATE pantry_items SET name = ?, quantity = ? WHERE id = ? AND user_id = ?',
+    item.name,
+    item.quantity,
+    itemId,
+    userId,
+  );
+  if (!result.changes) throw new Error('No se encontró el ingrediente en tu despensa.');
+  return { id: itemId, ...item };
+}
+
+export function deletePantryItem(itemId, userId) {
+  initializeDatabase();
+  if (isWeb) {
+    const index = webDatabase.pantryItems.findIndex(
+      (item) => item.id === itemId && item.user_id === userId,
+    );
+    if (index < 0) return false;
+    webDatabase.pantryItems.splice(index, 1);
+    saveWebDatabase();
+    return true;
+  }
+  return db.runSync(
+    'DELETE FROM pantry_items WHERE id = ? AND user_id = ?',
+    itemId,
+    userId,
+  ).changes > 0;
+}
+
 export async function deleteGuestData() {
   initializeDatabase();
   if (isWeb) {
@@ -579,6 +690,9 @@ export async function deleteGuestData() {
       (item) => !guestRecipeIds.has(item.recipe_id),
     );
     webDatabase.shoppingListItems = webDatabase.shoppingListItems.filter(
+      (item) => item.user_id !== GUEST_USER_ID,
+    );
+    webDatabase.pantryItems = webDatabase.pantryItems.filter(
       (item) => item.user_id !== GUEST_USER_ID,
     );
     saveWebDatabase();

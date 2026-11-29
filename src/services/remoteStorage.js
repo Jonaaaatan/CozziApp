@@ -1,16 +1,20 @@
 import { supabase } from './supabase';
 import {
   addRecipeToShoppingList as addLocalRecipeToShoppingList,
+  addPantryItem as addLocalPantryItem,
   clearShoppingList as clearLocalShoppingList,
   deleteShoppingItem as deleteLocalShoppingItem,
   deleteUserRecipe as deleteLocalUserRecipe,
+  deletePantryItem as deleteLocalPantryItem,
   GUEST_USER_ID,
+  getPantryItems as getLocalPantryItems,
   getRecipes as getLocalRecipes,
   getShoppingList as getLocalShoppingList,
   getStoredRecipe,
   getUserRecipes as getLocalUserRecipes,
   saveUserRecipe as saveLocalUserRecipe,
   toggleShoppingItem as toggleLocalShoppingItem,
+  updatePantryItem as updateLocalPantryItem,
 } from './storage';
 
 const RECIPE_COLUMNS = [
@@ -234,4 +238,63 @@ export async function clearShoppingList(userId) {
     .delete()
     .eq('user_id', userId);
   if (error) throw error;
+}
+
+export async function getPantryItems(userId) {
+  if (userId === GUEST_USER_ID) return getLocalPantryItems(userId);
+  const { data, error } = await supabase
+    .from('pantry_items')
+    .select('id,name,quantity')
+    .eq('user_id', userId)
+    .order('name');
+  if (error) throw error;
+  return data;
+}
+
+export async function addPantryItem(userId, item) {
+  const payload = {
+    name: String(item.name || '').trim(),
+    quantity: String(item.quantity || '').trim(),
+  };
+  if (!payload.name) throw new Error('Escribe el nombre del ingrediente.');
+  if (userId === GUEST_USER_ID) return addLocalPantryItem(userId, payload);
+  const { data, error } = await supabase
+    .from('pantry_items')
+    .insert({ ...payload, user_id: userId })
+    .select('id,name,quantity')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updatePantryItem(userId, itemId, item) {
+  const payload = {
+    name: String(item.name || '').trim(),
+    quantity: String(item.quantity || '').trim(),
+  };
+  if (!payload.name) throw new Error('Escribe el nombre del ingrediente.');
+  if (userId === GUEST_USER_ID) return updateLocalPantryItem(userId, itemId, payload);
+  const { data, error } = await supabase
+    .from('pantry_items')
+    .update(payload)
+    .eq('id', itemId)
+    .eq('user_id', userId)
+    .select('id,name,quantity')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('No se encontró el ingrediente en tu despensa.');
+  return data;
+}
+
+export async function deletePantryItem(itemId, userId) {
+  if (userId === GUEST_USER_ID) return deleteLocalPantryItem(itemId, userId);
+  const { data, error } = await supabase
+    .from('pantry_items')
+    .delete()
+    .eq('id', itemId)
+    .eq('user_id', userId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  return !!data;
 }
