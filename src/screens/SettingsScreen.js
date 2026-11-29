@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import AppScreen from '../components/AppScreen';
+import AnimatedPressable from '../components/AnimatedPressable';
 import Button from '../components/Button';
 import SectionTitle from '../components/SectionTitle';
 import { useAuth } from '../context/AuthContext';
+import { ROUTES } from '../navigation/routes';
 import { normalizePreferences, SPEECH_RATES } from '../utils/preferences';
 import { colors, radius } from '../theme';
 
 function ToggleRow({ label, description, value, onChange }) {
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
       onPress={() => onChange(!value)}
@@ -22,24 +24,24 @@ function ToggleRow({ label, description, value, onChange }) {
       <View style={[s.switchTrack, value && s.switchTrackOn]}>
         <View style={[s.switchThumb, value && s.switchThumbOn]} />
       </View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 function SelectOption({ label, selected, onPress }) {
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[s.option, selected && s.optionSelected]}
     >
       <Text style={[s.optionText, selected && s.optionTextSelected]}>{label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ navigation }) {
   const { user, updatePreferences } = useAuth();
   const [preferences, setPreferences] = useState(() => normalizePreferences(user.preferences));
   const [saving, setSaving] = useState(false);
@@ -95,23 +97,23 @@ export default function SettingsScreen() {
         <View style={s.stepper}>
           <Text style={s.label}>Porciones predeterminadas</Text>
           <View style={s.stepperControls}>
-            <Pressable
+            <AnimatedPressable
               accessibilityLabel="Reducir porciones predeterminadas"
               disabled={preferences.defaultServings <= 1}
               onPress={() => change({ defaultServings: preferences.defaultServings - 1 })}
               style={[s.stepperButton, preferences.defaultServings <= 1 && s.disabled]}
             >
               <Text style={s.stepperButtonText}>−</Text>
-            </Pressable>
+            </AnimatedPressable>
             <Text style={s.stepperValue}>{preferences.defaultServings}</Text>
-            <Pressable
+            <AnimatedPressable
               accessibilityLabel="Aumentar porciones predeterminadas"
               disabled={preferences.defaultServings >= 100}
               onPress={() => change({ defaultServings: preferences.defaultServings + 1 })}
               style={[s.stepperButton, preferences.defaultServings >= 100 && s.disabled]}
             >
               <Text style={s.stepperButtonText}>+</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </View>
       )}
@@ -161,6 +163,14 @@ export default function SettingsScreen() {
       <Text style={s.note}>
         Los avisos pendientes también se actualizan. En segundo plano, el sistema operativo puede limitar el sonido o la vibración según sus propios ajustes.
       </Text>
+
+      <SectionTitle>Ayuda</SectionTitle>
+      <Button
+        title="Volver a ver la guía de Cozzi"
+        variant="outline"
+        onPress={() => navigation.navigate(ROUTES.GUIDE)}
+        style={s.guideButton}
+      />
 
       {!!error && <Text style={s.error}>{error}</Text>}
       {!!saved && <Text style={s.success}>Configuración guardada.</Text>}
@@ -227,4 +237,5 @@ const s = StyleSheet.create({
   error: { color: colors.primary, fontSize: 12, marginTop: 8 },
   success: { color: colors.success, fontSize: 12, marginTop: 8, textAlign: 'center' },
   saveButton: { marginTop: 10, marginBottom: 8 },
+  guideButton: { marginBottom: 8 },
 });

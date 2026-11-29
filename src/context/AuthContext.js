@@ -4,6 +4,7 @@ import { supabase } from '../services/supabase';
 import { clearRecipeCache } from '../services/remoteStorage';
 import { deleteGuestData, ensureGuestUser, getJSON, GUEST_USER_ID, removeKey, setJSON } from '../services/storage';
 import { cancelTimerNotification } from '../services/timerNotifications';
+import { DEFAULT_PROFILE_AVATAR_ID } from '../data/profileAvatars';
 import {
   DEFAULT_PREFERENCES,
   normalizePreferences,
@@ -22,6 +23,7 @@ const guestDataFor = (user, changes = {}) => ({
   favorites: changes.favorites ?? user.favorites,
   history: changes.history ?? user.history,
   allergies: changes.allergies ?? user.allergies,
+  avatarId: changes.avatarId ?? user.avatarId ?? DEFAULT_PROFILE_AVATAR_ID,
   preferences: changes.preferences ?? user.preferences,
 });
 
@@ -98,7 +100,7 @@ export function validateRegister({ name, email, password, confirm }) {
 async function loadUser(authUser) {
   const [profileResult, favoritesResult, historyResult] = await Promise.all([
     supabase.from('profiles')
-      .select('name,allergies,default_servings,read_aloud,speech_rate,auto_hands_free,timer_sound_enabled,timer_vibration_enabled')
+      .select('name,allergies,avatar_id,default_servings,read_aloud,speech_rate,auto_hands_free,timer_sound_enabled,timer_vibration_enabled')
       .eq('id', authUser.id)
       .single(),
     supabase.from('favorites')
@@ -119,6 +121,7 @@ async function loadUser(authUser) {
     isGuest: false,
     name: profileResult.data.name,
     allergies: profileResult.data.allergies || [],
+    avatarId: profileResult.data.avatar_id || DEFAULT_PROFILE_AVATAR_ID,
     preferences: preferencesFromProfile(profileResult.data),
     favorites: favoritesResult.data.map((favorite) => favorite.recipe_id),
     history: historyResult.data.map((item) => ({
@@ -295,6 +298,7 @@ export function AuthProvider({ children }) {
         isGuest: true,
         name: saved.name || 'Invitado',
         allergies: Array.isArray(saved.allergies) ? saved.allergies : [],
+        avatarId: saved.avatarId || DEFAULT_PROFILE_AVATAR_ID,
         preferences: normalizePreferences(saved.preferences || DEFAULT_PREFERENCES),
         favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
         history: Array.isArray(saved.history) ? saved.history : [],
@@ -434,13 +438,17 @@ export function AuthProvider({ children }) {
       const profileChanges = {};
       if (Object.prototype.hasOwnProperty.call(changes, 'name')) profileChanges.name = changes.name;
       if (Object.prototype.hasOwnProperty.call(changes, 'allergies')) profileChanges.allergies = changes.allergies;
+      if (Object.prototype.hasOwnProperty.call(changes, 'avatarId')) profileChanges.avatar_id = changes.avatarId;
       if (Object.keys(profileChanges).length) {
         const { error } = await supabase.from('profiles')
           .update(profileChanges)
           .eq('id', current.id);
         if (error) throw error;
       }
-      const nextUser = { ...current, ...profileChanges };
+      const nextUser = { ...current };
+      if (Object.prototype.hasOwnProperty.call(changes, 'name')) nextUser.name = changes.name;
+      if (Object.prototype.hasOwnProperty.call(changes, 'allergies')) nextUser.allergies = changes.allergies;
+      if (Object.prototype.hasOwnProperty.call(changes, 'avatarId')) nextUser.avatarId = changes.avatarId;
       userRef.current = nextUser;
       setUser(nextUser);
       return nextUser;

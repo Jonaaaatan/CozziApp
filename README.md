@@ -99,11 +99,19 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
   (Fácil, Media o Difícil) y porciones; valida rangos razonables antes de guardar.
 - El perfil permite editar el nombre y las alergias de cuentas registradas; los
   invitados también pueden personalizar su nombre y alergias, guardadas localmente.
+- El perfil permite elegir entre cinco avatares ilustrados incluidos en `assets/`.
+  La selección de las cuentas se guarda en Supabase y la de los invitados, localmente.
 - La pantalla **Configuración** permite elegir porciones predeterminadas,
   activar o desactivar respuestas habladas y ajustar su velocidad, iniciar
   automáticamente “Oye Cozzi” al abrir una receta en Android, además de
   personalizar el sonido y la vibración de temporizadores. Las cuentas sincronizan
   estas preferencias en Supabase; las de invitado se guardan en el dispositivo.
+- La primera vez que se abre Cozzi aparece una guía breve con las funciones
+  principales. Se puede saltar y volver a abrir desde Configuración; el estado
+  se guarda localmente en el dispositivo.
+- La interfaz incluye microanimaciones al pulsar controles, cambiar de paso en
+  la guía, actualizar listas y avanzar por una receta. Se respeta la preferencia
+  del sistema para reducir el movimiento.
 - En el perfil se pueden agregar alergias personalizadas además de las opciones
   predefinidas, y quitar las que ya no se necesiten.
 - El perfil permite eliminar la cuenta registrada y sus datos remotos. La
@@ -189,6 +197,9 @@ Se agregan en `mock.js` con el mismo formato (está documentado arriba del archi
 ### Rangos y logros — `src/utils/ranks.js`
 Se calculan **solo con el historial** de recetas completadas, como en la propuesta:
 
+El perfil muestra ocho logros con su icono y progreso: recetas completadas,
+postres, desayunos, variedad de categorías, recetas distintas y días de cocina.
+
 | Nivel | Recetas completadas |
 |---|---|
 | 1 — Principiante | 0 a 4 |
@@ -226,6 +237,8 @@ CozziApp/
     ├── context/
     │   ├── AuthContext.js      # Registro, login, sesión, favoritos, historial
     │   └── CookingContext.js   # NUEVO: platillos simultáneos y temporizadores
+    ├── data/
+    │   └── profileAvatars.js   # Avatares disponibles para personalizar el perfil
     ├── services/               # NUEVO
     │   ├── storage.js          # Esquema SQLite, consultas y persistencia auxiliar
     │   ├── timerNotifications.js # Avisos locales para temporizadores móviles
@@ -285,6 +298,8 @@ en orden desde el SQL Editor de Supabase:
    preferencias de cocina, voz y temporizadores al perfil).
 6. `supabase/migrations/20261128201500_add_auto_hands_free_preference.sql`
    (agrega la preferencia de activación automática de “Oye Cozzi” en Android).
+7. `supabase/migrations/20261128221700_add_profile_avatar.sql`
+   (agrega el avatar elegido al perfil).
 
 La base de datos actual contiene tablas anteriores con nombres en español, como
 `perfiles` y `recetas`; la app consulta tablas en inglés, como `profiles` y

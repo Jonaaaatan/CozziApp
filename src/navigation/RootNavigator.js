@@ -17,8 +17,11 @@ import ShoppingListScreen from '../screens/ShoppingListScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MyRecipesScreen from '../screens/MyRecipesScreen';
 import SettingsScreen from '../screens/SettingsScreen';
+import OnboardingScreen, { ReplayOnboardingScreen } from '../screens/OnboardingScreen';
+import { getJSON, setJSON } from '../services/storage';
 
 const Stack = createNativeStackNavigator();
+const ONBOARDING_KEY = 'cozzi:onboarding:completed:v1';
 
 // Flujo condicional: sin sesión -> Login/Registro; con sesión -> app.
 export default function RootNavigator() {
@@ -30,6 +33,33 @@ export default function RootNavigator() {
     continueAsGuest,
   } = useAuth();
   const [guestError, setGuestError] = useState('');
+  const [onboardingStatus, setOnboardingStatus] = useState('loading');
+  const [onboardingCompleted, setOnboardingCompleted] = useState(false);
+  const [onboardingError, setOnboardingError] = useState('');
+
+  const loadOnboardingStatus = async () => {
+    setOnboardingStatus('loading');
+    setOnboardingError('');
+    try {
+      const completed = await getJSON(ONBOARDING_KEY, false);
+      setOnboardingCompleted(completed === true);
+      setOnboardingStatus('ready');
+    } catch (error) {
+      setOnboardingError(error.message);
+      setOnboardingStatus('error');
+    }
+  };
+
+  React.useEffect(() => {
+    void loadOnboardingStatus();
+  }, []);
+
+  const completeOnboarding = async () => {
+    await setJSON(ONBOARDING_KEY, true);
+    setOnboardingCompleted(true);
+    setOnboardingStatus('ready');
+  };
+
   if (passwordRecoveryStatus !== 'idle') {
     return (
       <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -59,6 +89,34 @@ export default function RootNavigator() {
       </View>
     );
   }
+  if (onboardingStatus === 'loading') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+  if (onboardingStatus === 'error') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.bg }}>
+        <Text style={{ color: colors.primary, textAlign: 'center' }}>
+          No se pudo cargar la guía inicial: {onboardingError}
+        </Text>
+        <Pressable onPress={() => { void loadOnboardingStatus(); }} style={{ marginTop: 20 }}>
+          <Text style={{ color: colors.primary, fontWeight: '700' }}>Reintentar</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  if (!onboardingCompleted) {
+    return (
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name={ROUTES.ONBOARDING}>
+          {() => <OnboardingScreen onComplete={completeOnboarding} />}
+        </Stack.Screen>
+      </Stack.Navigator>
+    );
+  }
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {user ? (
@@ -72,6 +130,7 @@ export default function RootNavigator() {
           <Stack.Screen name={ROUTES.PROFILE} component={ProfileScreen} />
           <Stack.Screen name={ROUTES.MY_RECIPES} component={MyRecipesScreen} />
           <Stack.Screen name={ROUTES.SETTINGS} component={SettingsScreen} />
+          <Stack.Screen name={ROUTES.GUIDE} component={ReplayOnboardingScreen} />
         </>
       ) : (
         <>

@@ -14,4 +14,6 @@ export const ROUTES = {
   PROFILE: 'Profile',
   MY_RECIPES: 'MyRecipes',
   SETTINGS: 'Settings',
+  GUIDE: 'Guide',
+  ONBOARDING: 'Onboarding',
 };

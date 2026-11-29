@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import AppScreen from '../components/AppScreen';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
@@ -8,6 +8,7 @@ import SectionTitle from '../components/SectionTitle';
 import { useAuth } from '../context/AuthContext';
 import { allergyOptions, getRecipe } from '../data/mock';
 import { getCachedRecipe, getRecipes } from '../services/remoteStorage';
+import { DEFAULT_PROFILE_AVATAR_ID, getProfileAvatar, PROFILE_AVATARS } from '../data/profileAvatars';
 import { computeStats } from '../utils/ranks';
 import { ROUTES } from '../navigation/routes';
 import { confirmChoice, notify } from '../utils/notify';
@@ -25,6 +26,7 @@ export default function ProfileScreen({ navigation }) {
   const [recipesError, setRecipesError] = useState('');
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user.name);
+  const [avatarId, setAvatarId] = useState(getProfileAvatar(user.avatarId || DEFAULT_PROFILE_AVATAR_ID).id);
   const [allergies, setAllergies] = useState(user.allergies);
   const [customAllergy, setCustomAllergy] = useState('');
   const [profileError, setProfileError] = useState('');
@@ -40,9 +42,11 @@ export default function ProfileScreen({ navigation }) {
 
   // Nivel, progreso y logros salen del historial de recetas completadas.
   const stats = computeStats(user.history);
+  const avatar = getProfileAvatar(editing ? avatarId : user.avatarId);
   const recipeById = new Map(recipes.map((recipe) => [recipe.id, recipe]));
   const beginEdit = () => {
     setName(user.name);
+    setAvatarId(getProfileAvatar(user.avatarId || DEFAULT_PROFILE_AVATAR_ID).id);
     setAllergies(user.allergies);
     setCustomAllergy('');
     setProfileError('');
@@ -85,7 +89,7 @@ export default function ProfileScreen({ navigation }) {
     setSaving(true);
     setProfileError('');
     try {
-      await updateUser({ name: name.trim(), allergies });
+      await updateUser({ name: name.trim(), allergies, avatarId });
       setEditing(false);
     } catch (error) {
       setProfileError(`No se pudo guardar el perfil: ${error.message}`);
@@ -119,7 +123,9 @@ export default function ProfileScreen({ navigation }) {
 
   return (
     <AppScreen menu>
-      <View style={s.avatar} />
+      <View style={s.avatar}>
+        <Image source={avatar.source} style={s.avatarImage} resizeMode="cover" />
+      </View>
       <Text style={s.name}>{user.name}</Text>
       {!editing && (
         <Button
@@ -138,6 +144,25 @@ export default function ProfileScreen({ navigation }) {
             value={name}
             onChangeText={setName}
           />
+          <SectionTitle>Avatar</SectionTitle>
+          <Text style={s.allergyHint}>Elige una imagen para personalizar tu perfil.</Text>
+          <View style={s.avatarOptions}>
+            {PROFILE_AVATARS.map((option) => (
+              <Pressable
+                key={option.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Elegir avatar ${option.label}`}
+                accessibilityState={{ selected: avatarId === option.id }}
+                onPress={() => setAvatarId(option.id)}
+                style={[
+                  s.avatarOption,
+                  avatarId === option.id && s.avatarOptionSelected,
+                ]}
+              >
+                <Image source={option.source} style={s.avatarOptionImage} resizeMode="cover" />
+              </Pressable>
+            ))}
+          </View>
           <SectionTitle>Alergias</SectionTitle>
           <View style={s.row}>
             {allergyOptions.map((allergy) => (
@@ -209,9 +234,17 @@ export default function ProfileScreen({ navigation }) {
       <SectionTitle>Logros</SectionTitle>
       <View style={s.row}>
         {stats.achievements.map((a) => (
-          <View key={a.id} style={s.badgeWrap}>
-            <View style={[s.badge, a.unlocked && s.badgeOn]} />
+          <View
+            key={a.id}
+            style={s.badgeWrap}
+            accessible
+            accessibilityLabel={`${a.label}: ${a.desc}. ${a.current} de ${a.goal}.`}
+          >
+            <View style={[s.badge, a.unlocked && s.badgeOn]}>
+              <Text style={s.badgeEmoji}>{a.icon}</Text>
+            </View>
             <Text style={[s.badgeLabel, a.unlocked && { color: colors.text }]}>{a.label}</Text>
+            <Text style={s.badgeProgress}>{a.current}/{a.goal}</Text>
           </View>
         ))}
       </View>
@@ -264,7 +297,8 @@ export default function ProfileScreen({ navigation }) {
 }
 
 const s = StyleSheet.create({
-  avatar: { alignSelf: 'center', width: 90, height: 90, borderRadius: 45, backgroundColor: '#F2D9CB', borderWidth: 2, borderColor: colors.primary, marginTop: 16 },
+  avatar: { alignSelf: 'center', width: 90, height: 90, borderRadius: 45, borderWidth: 2, borderColor: colors.primary, overflow: 'hidden', marginTop: 16 },
+  avatarImage: { width: '100%', height: '100%', borderRadius: 45 },
   name: { textAlign: 'center', fontSize: 18, fontWeight: '800', color: colors.text, marginTop: 10 },
   level: { textAlign: 'center', color: colors.primary, fontSize: 12, fontWeight: '700', marginTop: 4, marginBottom: 8 },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.placeholder, overflow: 'hidden' },
@@ -272,6 +306,10 @@ const s = StyleSheet.create({
   hint: { textAlign: 'center', color: colors.textMuted, fontSize: 11, marginTop: 6 },
   editButton: { width: '100%', marginTop: 12 },
   editor: { marginTop: 16 },
+  avatarOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+  avatarOption: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  avatarOptionSelected: { borderWidth: 3, borderColor: colors.primary },
+  avatarOptionImage: { width: '100%', height: '100%', borderRadius: 24 },
   error: { color: colors.primary, fontSize: 12, marginTop: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   allergyHint: { color: colors.textMuted, fontSize: 11, marginBottom: 8 },
@@ -282,9 +320,11 @@ const s = StyleSheet.create({
   customAllergy: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, marginBottom: 8 },
   customAllergyText: { color: colors.primary, fontSize: 12, fontWeight: '600' },
   badgeWrap: { width: 70, alignItems: 'center' },
-  badge: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.placeholder },
+  badge: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.placeholder, alignItems: 'center', justifyContent: 'center' },
   badgeOn: { backgroundColor: colors.accent },
+  badgeEmoji: { fontSize: 25 },
   badgeLabel: { color: colors.textMuted, fontSize: 9, textAlign: 'center', marginTop: 4 },
+  badgeProgress: { color: colors.textMuted, fontSize: 8, textAlign: 'center', marginTop: 2 },
   fav: { width: 76, height: 60, borderRadius: radius.md, backgroundColor: colors.placeholder, padding: 6, justifyContent: 'center' },
   favText: { color: colors.text, fontSize: 10, fontWeight: '600', textAlign: 'center' },
   empty: { color: colors.textMuted, fontSize: 12 },

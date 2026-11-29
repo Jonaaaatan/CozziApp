@@ -1,17 +1,18 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import AnimatedPressable from './AnimatedPressable';
 import { colors } from '../theme';
 
 // Casilla verde con etiqueta. `right` = nota opcional (sustituible, alérgeno...).
 export default function CheckRow({ label, checked, onPress, right, disabled }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled || !onPress} style={s.row}>
+    <AnimatedPressable onPress={onPress} disabled={disabled || !onPress} style={s.row}>
       <View style={[s.box, checked && s.boxOn]}>
         {checked && <Text style={s.tick}>✓</Text>}
       </View>
       <Text style={s.label}>{label}</Text>
       {right}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

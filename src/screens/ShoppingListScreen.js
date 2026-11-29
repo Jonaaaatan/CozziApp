@@ -1,21 +1,28 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text, View, Pressable, StyleSheet } from 'react-native';
+import { Text, View, StyleSheet } from 'react-native';
 import AppScreen from '../components/AppScreen';
+import AnimatedListItem from '../components/AnimatedListItem';
+import AnimatedPressable from '../components/AnimatedPressable';
 import CheckRow from '../components/CheckRow';
 import Button from '../components/Button';
 import SectionTitle from '../components/SectionTitle';
 import { useAuth } from '../context/AuthContext';
 import { clearShoppingList, deleteShoppingItem, getShoppingList, toggleShoppingItem } from '../services/remoteStorage';
 import { colors } from '../theme';
+import { animateListLayout } from '../utils/animations';
+import { useReducedMotionPreference } from '../context/ReducedMotionContext';
 
 export default function ShoppingListScreen() {
   const { user } = useAuth();
+  const reduceMotion = useReducedMotionPreference();
   const [items, setItems] = useState([]);
   const [error, setError] = useState('');
   const reload = useCallback(async () => {
-    setItems(await getShoppingList(user.id));
+    const updatedItems = await getShoppingList(user.id);
+    animateListLayout(reduceMotion);
+    setItems(updatedItems);
     setError('');
-  }, [user.id]);
+  }, [user.id, reduceMotion]);
 
   useEffect(() => {
     let active = true;
@@ -59,19 +66,23 @@ export default function ShoppingListScreen() {
     <AppScreen menu>
       <View style={s.heading}>
         <SectionTitle>Lista de compras</SectionTitle>
-        {items.length > 0 && <Text style={s.clear} onPress={clear}>Vaciar</Text>}
+        {items.length > 0 && (
+          <AnimatedPressable accessibilityRole="button" onPress={clear}>
+            <Text style={s.clear}>Vaciar</Text>
+          </AnimatedPressable>
+        )}
       </View>
       {sections.map((section) => (
         <View key={section.category}>
           <SectionTitle>{section.category}</SectionTitle>
           {section.items.map((item) => (
-            <View key={item.id} style={s.itemRow}>
+            <AnimatedListItem key={item.id} style={s.itemRow}>
               <CheckRow
                 label={item.label}
                 checked={item.done}
                 onPress={() => toggle(item.id, !item.done)}
               />
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Eliminar ${item.label} de la lista`}
                 onPress={() => remove(item.id)}
@@ -79,8 +90,8 @@ export default function ShoppingListScreen() {
                 style={s.remove}
               >
                 <Text style={s.removeText}>×</Text>
-              </Pressable>
-            </View>
+              </AnimatedPressable>
+            </AnimatedListItem>
           ))}
         </View>
       ))}

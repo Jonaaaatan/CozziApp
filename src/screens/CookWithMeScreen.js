@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, TextInput, StyleSheet, Platform } from 'react-native';
+import { Animated, View, Text, TextInput, StyleSheet, Platform } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import AppScreen from '../components/AppScreen';
+import AnimatedListItem from '../components/AnimatedListItem';
+import AnimatedPressable from '../components/AnimatedPressable';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
 import SectionTitle from '../components/SectionTitle';
@@ -9,6 +11,7 @@ import { getRecipe, recipes } from '../data/mock';
 import { getCachedRecipe, getRecipeById } from '../services/remoteStorage';
 import { useAuth } from '../context/AuthContext';
 import { useCooking, remainingSeconds, formatTime } from '../context/CookingContext';
+import { useReducedMotionPreference } from '../context/ReducedMotionContext';
 import { parseCommand } from '../utils/voiceCommands';
 import { answerCulinaryQuestion } from '../utils/culinaryAnswers';
 import { scaleQty } from '../utils/quantities';
@@ -48,6 +51,10 @@ export default function CookWithMeScreen({ route, navigation }) {
   const [loadError, setLoadError] = useState('');
   const [recipeReady, setRecipeReady] = useState(false);
   const cooking = useCooking();
+  const reduceMotion = useReducedMotionPreference();
+  const progressValue = useRef(new Animated.Value(0)).current;
+  const timerScale = useRef(new Animated.Value(1)).current;
+  const previousTimerCount = useRef(0);
   const session = cooking.sessionOf(recipeId);
 
   const [reply, setReply] = useState('');
@@ -118,6 +125,43 @@ export default function CookWithMeScreen({ route, navigation }) {
   const timers = session?.timers ?? [];
   const running = timers.filter((t) => !t.done).sort((a, b) => a.endsAt - b.endsAt);
   const others = cooking.sessions.filter((x) => x.recipeId !== recipeId);
+  const progressWidth = progressValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+  });
+
+  useEffect(() => {
+    const target = recipeReady ? (step + 1) / total : 0;
+    if (reduceMotion) {
+      progressValue.setValue(target);
+      return undefined;
+    }
+    const animation = Animated.timing(progressValue, {
+      toValue: target,
+      duration: 280,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [progressValue, recipeReady, reduceMotion, step, total]);
+
+  useEffect(() => {
+    if (running.length <= previousTimerCount.current) {
+      previousTimerCount.current = running.length;
+      return undefined;
+    }
+    previousTimerCount.current = running.length;
+    if (reduceMotion) {
+      timerScale.setValue(1);
+      return undefined;
+    }
+    const animation = Animated.sequence([
+      Animated.timing(timerScale, { toValue: 1.08, duration: 130, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.spring(timerScale, { toValue: 1, speed: 24, bounciness: 5, useNativeDriver: Platform.OS !== 'web' }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [reduceMotion, running.length, timerScale]);
 
   const say = (text, opts) => {
     setReply(text);
@@ -388,11 +432,11 @@ export default function CookWithMeScreen({ route, navigation }) {
       <Text style={s.recipeName}>{recipe.title}</Text>
       {!!loadError && <Text style={s.loadError}>{loadError}</Text>}
       <Text style={s.progressText}>Paso {step + 1} de {total}</Text>
-      <View style={s.track}><View style={[s.fill, { width: `${((step + 1) / total) * 100}%` }]} /></View>
+      <View style={s.track}><Animated.View style={[s.fill, { width: progressWidth }]} /></View>
 
       {Platform.OS === 'android' && (
         <View style={s.handsFreePanel}>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="switch"
             accessibilityState={{ checked: handsFreeEnabled }}
             onPress={toggleHandsFree}
@@ -401,7 +445,7 @@ export default function CookWithMeScreen({ route, navigation }) {
             <Text style={[s.handsFreeButtonText, handsFreeEnabled && s.handsFreeButtonTextOn]}>
               {handsFreeEnabled ? 'Desactivar “Oye Cozzi”' : 'Activar “Oye Cozzi”'}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
           <Text style={s.handsFreeStatus}>
             {handsFree.error || (
               handsFree.status === 'starting' ? 'Preparando el reconocimiento de Android…'
@@ -420,23 +464,23 @@ export default function CookWithMeScreen({ route, navigation }) {
       <View style={s.portions}>
         <Text style={s.portionLabel}>Porciones</Text>
         <View style={s.portionControls}>
-          <Pressable
+          <AnimatedPressable
             accessibilityLabel="Reducir porciones"
             disabled={servings <= 1}
             onPress={() => changeServings(-1)}
             style={[s.portionButton, servings <= 1 && s.portionButtonDisabled]}
           >
             <Text style={s.portionButtonText}>−</Text>
-          </Pressable>
+          </AnimatedPressable>
           <Text style={s.portionCount}>{servings}</Text>
-          <Pressable
+          <AnimatedPressable
             accessibilityLabel="Aumentar porciones"
             disabled={servings >= 100}
             onPress={() => changeServings(1)}
             style={[s.portionButton, servings >= 100 && s.portionButtonDisabled]}
           >
             <Text style={s.portionButtonText}>+</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </View>
       {!!recipe.ingredients.length && (
@@ -450,29 +494,29 @@ export default function CookWithMeScreen({ route, navigation }) {
         </>
       )}
 
-      <Pressable style={s.card} onPress={() => readStep()}>
+      <AnimatedPressable style={s.card} onPress={() => readStep()}>
         <Text style={s.stepText}>{stepText}</Text>
         <Text style={s.readHint}>
           {user.preferences?.readAloud === false ? 'Lectura por voz desactivada en configuración' : '🔊 toca para escuchar'}
         </Text>
-      </Pressable>
+      </AnimatedPressable>
 
-      <View style={s.timer}>
+      <Animated.View style={[s.timer, { transform: [{ scale: timerScale }] }]}>
         <Text style={s.timerText}>{running[0] ? formatTime(remainingSeconds(running[0], cooking.now)) : '--:--'}</Text>
-      </View>
+      </Animated.View>
       {running[0] && <Text style={s.timerLabel}>{running[0].label}</Text>}
 
       <View style={s.controls}>
-        <Pressable style={s.small} onPress={() => { cooking.goStep(recipeId, -1); stopSpeaking(); }}><Text style={s.icon}>⟲</Text></Pressable>
-        <Pressable
+        <AnimatedPressable style={s.small} onPress={() => { cooking.goStep(recipeId, -1); stopSpeaking(); }}><Text style={s.icon}>⟲</Text></AnimatedPressable>
+        <AnimatedPressable
           accessibilityLabel={handsFreeEnabled ? 'Micrófono controlado por Oye Cozzi' : 'Activar micrófono'}
           disabled={handsFreeEnabled}
           style={[s.mic, listening && s.micOn, handsFreeEnabled && s.micDisabled]}
           onPress={toggleMic}
         >
           <Text style={{ fontSize: 22 }}>🎤</Text>
-        </Pressable>
-        <Pressable style={s.small} onPress={() => { cooking.goStep(recipeId, 1); stopSpeaking(); }}><Text style={s.icon}>⟳</Text></Pressable>
+        </AnimatedPressable>
+        <AnimatedPressable style={s.small} onPress={() => { cooking.goStep(recipeId, 1); stopSpeaking(); }}><Text style={s.icon}>⟳</Text></AnimatedPressable>
       </View>
       {listening && <Text style={s.listening}>Escuchando…</Text>}
       {!!reply && <View style={s.reply}><Text style={s.replyText}>{reply}</Text></View>}
@@ -501,28 +545,28 @@ export default function CookWithMeScreen({ route, navigation }) {
           onSubmitEditing={submitTyped}
           returnKeyType="send"
         />
-        <Pressable style={s.send} onPress={submitTyped}><Text style={s.sendText}>➤</Text></Pressable>
+        <AnimatedPressable style={s.send} onPress={submitTyped}><Text style={s.sendText}>➤</Text></AnimatedPressable>
       </View>
 
       {timers.length > 0 && (
         <>
           <SectionTitle>Temporizadores</SectionTitle>
           {timers.map((t) => (
-            <View key={t.id} style={s.timerRow}>
+            <AnimatedListItem key={t.id} style={s.timerRow}>
               <Text style={[s.timerRowText, t.done && { color: colors.success }]}>
                 {t.done ? '✓ Terminó' : formatTime(remainingSeconds(t, cooking.now))} · {t.label}
               </Text>
-              <Pressable onPress={() => cooking.cancelTimer(recipeId, t.id)} hitSlop={8}><Text style={s.x}>✕</Text></Pressable>
-            </View>
+              <AnimatedPressable onPress={() => cooking.cancelTimer(recipeId, t.id)} hitSlop={8}><Text style={s.x}>✕</Text></AnimatedPressable>
+            </AnimatedListItem>
           ))}
         </>
       )}
 
       {scale !== 1 && <Text style={s.servings}>Cantidades para {session.servings} personas (receta original: {recipe.servings}).</Text>}
 
-      <Pressable onPress={() => { cooking.abandon(recipeId); navigation.navigate(ROUTES.HOME); }}>
+      <AnimatedPressable onPress={() => { cooking.abandon(recipeId); navigation.navigate(ROUTES.HOME); }}>
         <Text style={s.abandon}>Dejar de cocinar esta receta</Text>
-      </Pressable>
+      </AnimatedPressable>
       </>
       )}
     </AppScreen>

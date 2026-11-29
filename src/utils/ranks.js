@@ -8,22 +8,34 @@ export const LEVELS = [
 ];
 
 export const ACHIEVEMENTS = [
-  { id: 'principiante', label: 'Cocinero principiante', desc: 'Preparó su primera receta', test: (s) => s.total >= 1 },
-  { id: 'casero', label: 'Chef casero', desc: 'Preparó 5 recetas', test: (s) => s.total >= 5 },
-  { id: 'experto', label: 'Chef experto', desc: 'Preparó 15 recetas', test: (s) => s.total >= 15 },
-  { id: 'repostero', label: 'Repostero', desc: 'Preparó 5 postres', test: (s) => s.desserts >= 5 },
+  { id: 'principiante', label: 'Cocinero principiante', desc: 'Prepara tu primera receta', icon: '👩‍🍳', goal: 1, progress: (s) => s.total },
+  { id: 'casero', label: 'Chef casero', desc: 'Prepara 5 recetas', icon: '🍽️', goal: 5, progress: (s) => s.total },
+  { id: 'experto', label: 'Chef experto', desc: 'Prepara 15 recetas', icon: '⭐', goal: 15, progress: (s) => s.total },
+  { id: 'repostero', label: 'Repostero', desc: 'Prepara 5 postres', icon: '🧁', goal: 5, progress: (s) => s.desserts },
+  { id: 'desayunador', label: 'Buen despertar', desc: 'Prepara 3 desayunos', icon: '🍳', goal: 3, progress: (s) => s.breakfasts },
+  { id: 'versatil', label: 'Chef versátil', desc: 'Prepara recetas de 3 categorías', icon: '🥘', goal: 3, progress: (s) => s.categories },
+  { id: 'explorador', label: 'Explorador', desc: 'Prueba 10 recetas distintas', icon: '🧭', goal: 10, progress: (s) => s.uniqueRecipes },
+  { id: 'constante', label: 'Constante', desc: 'Cocina en 3 días distintos', icon: '📅', goal: 3, progress: (s) => s.activeDays },
 ];
 
 export function computeStats(history = []) {
   const total = history.length;
   const desserts = history.filter((h) => h.category === 'Postre').length;
+  const breakfasts = history.filter((h) => h.category === 'Desayuno').length;
+  const categories = new Set(history.map((h) => h.category).filter(Boolean)).size;
+  const uniqueRecipes = new Set(history.map((h) => h.recipeId).filter(Boolean)).size;
+  const activeDays = new Set(history.map((h) => {
+    const date = new Date(h.date);
+    if (Number.isNaN(date.getTime())) return null;
+    return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  }).filter(Boolean)).size;
 
   let current = LEVELS[0];
   for (const l of LEVELS) if (total >= l.min) current = l;
   const next = LEVELS.find((l) => l.min > current.min) ?? null;
 
   const progress = next ? (total - current.min) / (next.min - current.min) : 1;
-  const base = { total, desserts };
+  const base = { total, desserts, breakfasts, categories, uniqueRecipes, activeDays };
   return {
     total,
     desserts,
@@ -32,6 +44,13 @@ export function computeStats(history = []) {
     nextLevelName: next?.name ?? null,
     remainingToNext: next ? next.min - total : 0,
     progress,
-    achievements: ACHIEVEMENTS.map((a) => ({ ...a, unlocked: a.test(base) })),
+    achievements: ACHIEVEMENTS.map((achievement) => {
+      const current = Math.min(achievement.progress(base), achievement.goal);
+      return {
+        ...achievement,
+        current,
+        unlocked: current >= achievement.goal,
+      };
+    }),
   };
 }

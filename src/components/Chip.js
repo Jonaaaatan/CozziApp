@@ -1,13 +1,14 @@
 import React from 'react';
-import { Pressable, Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet } from 'react-native';
+import AnimatedPressable from './AnimatedPressable';
 import { colors, radius } from '../theme';
 
 // Píldora seleccionable (filtros, alergias). `active` la rellena de rojo.
 export default function Chip({ label, active = false, onPress, style }) {
   return (
-    <Pressable onPress={onPress} style={[s.chip, active && s.active, style]}>
+    <AnimatedPressable onPress={onPress} style={[s.chip, active && s.active, style]}>
       <Text style={[s.text, active && { color: '#fff' }]}>{label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

@@ -1,23 +1,23 @@
 import React from 'react';
-import { Pressable, Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet } from 'react-native';
+import AnimatedPressable from './AnimatedPressable';
 import { colors, radius } from '../theme';
 
 export default function Button({ title, onPress, variant = 'solid', style, disabled = false }) {
   const outline = variant === 'outline';
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [
+      style={[
         s.base,
         outline ? s.outline : s.solid,
         disabled && s.disabled,
-        pressed && !disabled && { opacity: 0.8 },
         style,
       ]}
     >
       <Text style={[s.text, outline && { color: colors.primary }]}>{title}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

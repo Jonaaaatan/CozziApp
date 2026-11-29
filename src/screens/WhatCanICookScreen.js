@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, StyleSheet } from 'react-native';
 import AppScreen from '../components/AppScreen';
+import AnimatedListItem from '../components/AnimatedListItem';
+import AnimatedPressable from '../components/AnimatedPressable';
 import CheckRow from '../components/CheckRow';
 import Button from '../components/Button';
 import SectionTitle from '../components/SectionTitle';
@@ -15,6 +17,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../navigation/routes';
 import { confirmChoice } from '../utils/notify';
+import { animateListLayout } from '../utils/animations';
+import { useReducedMotionPreference } from '../context/ReducedMotionContext';
 import { colors, radius } from '../theme';
 
 const normalize = (value) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -31,6 +35,7 @@ const ingredientMatches = (ingredient, available) => {
 
 export default function WhatCanICookScreen({ navigation }) {
   const { user } = useAuth();
+  const reduceMotion = useReducedMotionPreference();
   const [text, setText] = useState('');
   const [recipes, setRecipes] = useState([]);
   const [pantryItems, setPantryItems] = useState([]);
@@ -127,6 +132,7 @@ export default function WhatCanICookScreen({ navigation }) {
       const saved = editingId
         ? await updatePantryItem(user.id, editingId, { name, quantity: ingredientQuantity })
         : await addPantryItem(user.id, { name, quantity: ingredientQuantity });
+      animateListLayout(reduceMotion);
       setPantryItems((items) => editingId
         ? items.map((item) => item.id === saved.id ? saved : item).sort((a, b) => a.name.localeCompare(b.name))
         : [...items, saved].sort((a, b) => a.name.localeCompare(b.name)));
@@ -149,6 +155,7 @@ export default function WhatCanICookScreen({ navigation }) {
     try {
       const deleted = await deletePantryItem(item.id, user.id);
       if (!deleted) throw new Error('No se encontró el ingrediente en tu despensa.');
+      animateListLayout(reduceMotion);
       setPantryItems((items) => items.filter((stored) => stored.id !== item.id));
       if (editingId === item.id) resetPantryForm();
     } catch (deleteError) {
@@ -208,28 +215,28 @@ export default function WhatCanICookScreen({ navigation }) {
         <Text style={s.empty}>Tu despensa está vacía. Agrega ingredientes para usarlos en las sugerencias.</Text>
       )}
       {pantryItems.map((item) => (
-        <View key={item.id} style={s.pantryRow}>
+        <AnimatedListItem key={item.id} style={s.pantryRow}>
           <View style={s.pantryItemInfo}>
             <Text style={s.pantryItemName}>{item.name}</Text>
             {!!item.quantity && <Text style={s.pantryItemQuantity}>{item.quantity}</Text>}
           </View>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel={`Editar ${item.name}`}
             onPress={() => editPantryItem(item)}
             hitSlop={8}
           >
             <Text style={s.pantryAction}>Editar</Text>
-          </Pressable>
-          <Pressable
+          </AnimatedPressable>
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel={`Eliminar ${item.name}`}
             onPress={() => { void removePantryItem(item); }}
             hitSlop={8}
           >
             <Text style={s.pantryAction}>Eliminar</Text>
-          </Pressable>
-        </View>
+          </AnimatedPressable>
+        </AnimatedListItem>
       ))}
       {!!pantryError && <Text style={s.error}>{pantryError}</Text>}
 
