@@ -16,4 +16,5 @@ export const ROUTES = {
   SETTINGS: 'Settings',
   GUIDE: 'Guide',
   ONBOARDING: 'Onboarding',
+  GUEST_IMPORT: 'GuestImport',
 };

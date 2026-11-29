@@ -17,8 +17,10 @@ import ShoppingListScreen from '../screens/ShoppingListScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MyRecipesScreen from '../screens/MyRecipesScreen';
 import SettingsScreen from '../screens/SettingsScreen';
+import GuestImportScreen from '../screens/GuestImportScreen';
 import OnboardingScreen, { ReplayOnboardingScreen } from '../screens/OnboardingScreen';
 import { getJSON, setJSON } from '../services/storage';
+import { getGuestImportSnapshot, guestImportDismissedKey } from '../services/guestImport';
 
 const Stack = createNativeStackNavigator();
 const ONBOARDING_KEY = 'cozzi:onboarding:completed:v1';
@@ -36,6 +38,11 @@ export default function RootNavigator() {
   const [onboardingStatus, setOnboardingStatus] = useState('loading');
   const [onboardingCompleted, setOnboardingCompleted] = useState(false);
   const [onboardingError, setOnboardingError] = useState('');
+  const [guestImportCheck, setGuestImportCheck] = useState({
+    userId: null,
+    status: 'idle',
+    shouldPrompt: false,
+  });
 
   const loadOnboardingStatus = async () => {
     setOnboardingStatus('loading');
@@ -53,6 +60,35 @@ export default function RootNavigator() {
   React.useEffect(() => {
     void loadOnboardingStatus();
   }, []);
+
+  React.useEffect(() => {
+    if (!user || user.isGuest || !onboardingCompleted) {
+      setGuestImportCheck({ userId: user?.id || null, status: 'ready', shouldPrompt: false });
+      return undefined;
+    }
+
+    let active = true;
+    const userId = user.id;
+    setGuestImportCheck({ userId, status: 'loading', shouldPrompt: false });
+    (async () => {
+      try {
+        const snapshot = await getGuestImportSnapshot();
+        const dismissed = snapshot.hasData
+          ? await getJSON(guestImportDismissedKey(userId, snapshot.sourceId), false)
+          : false;
+        if (active) {
+          setGuestImportCheck({
+            userId,
+            status: 'ready',
+            shouldPrompt: snapshot.hasData && dismissed !== true,
+          });
+        }
+      } catch {
+        if (active) setGuestImportCheck({ userId, status: 'ready', shouldPrompt: true });
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.id, user?.isGuest, onboardingCompleted]);
 
   const completeOnboarding = async () => {
     await setJSON(ONBOARDING_KEY, true);
@@ -117,10 +153,30 @@ export default function RootNavigator() {
       </Stack.Navigator>
     );
   }
+  if (user && !user.isGuest && (
+    guestImportCheck.userId !== user.id || guestImportCheck.status === 'loading'
+  )) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator
+      key={user ? `user-${user.id}` : 'auth'}
+      initialRouteName={
+        user && !user.isGuest && guestImportCheck.shouldPrompt
+          ? ROUTES.GUEST_IMPORT
+          : user
+            ? ROUTES.HOME
+            : ROUTES.LOGIN
+      }
+      screenOptions={{ headerShown: false }}
+    >
       {user ? (
         <>
+          <Stack.Screen name={ROUTES.GUEST_IMPORT} component={GuestImportScreen} />
           <Stack.Screen name={ROUTES.HOME} component={HomeScreen} />
           <Stack.Screen name={ROUTES.SEARCH} component={SearchScreen} />
           <Stack.Screen name={ROUTES.PANTRY} component={WhatCanICookScreen} />

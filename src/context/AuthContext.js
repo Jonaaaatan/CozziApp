@@ -2,7 +2,15 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { Linking, Platform } from 'react-native';
 import { supabase } from '../services/supabase';
 import { clearRecipeCache } from '../services/remoteStorage';
-import { deleteGuestData, ensureGuestUser, getJSON, GUEST_USER_ID, removeKey, setJSON } from '../services/storage';
+import {
+  deleteGuestData,
+  ensureGuestUser,
+  getJSON,
+  GUEST_DATA_KEY,
+  GUEST_USER_ID,
+  removeKey,
+  setJSON,
+} from '../services/storage';
 import { cancelTimerNotification } from '../services/timerNotifications';
 import { DEFAULT_PROFILE_AVATAR_ID } from '../data/profileAvatars';
 import {
@@ -13,7 +21,6 @@ import {
 } from '../utils/preferences';
 
 const AuthContext = createContext(null);
-const GUEST_DATA_KEY = 'cozzi:guest:data';
 const GUEST_EMAIL = 'guest@cozzi.local';
 
 const normEmail = (email) => String(email || '').trim().toLowerCase();
@@ -25,6 +32,7 @@ const guestDataFor = (user, changes = {}) => ({
   allergies: changes.allergies ?? user.allergies,
   avatarId: changes.avatarId ?? user.avatarId ?? DEFAULT_PROFILE_AVATAR_ID,
   preferences: changes.preferences ?? user.preferences,
+  guestImportId: changes.guestImportId ?? user.guestImportId,
 });
 
 async function clearLocalCookingData(email) {
@@ -302,6 +310,7 @@ export function AuthProvider({ children }) {
         preferences: normalizePreferences(saved.preferences || DEFAULT_PREFERENCES),
         favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
         history: Array.isArray(saved.history) ? saved.history : [],
+        guestImportId: saved.guestImportId,
       };
       clearRecipeCache();
       setStorageError('');
@@ -452,6 +461,33 @@ export function AuthProvider({ children }) {
       userRef.current = nextUser;
       setUser(nextUser);
       return nextUser;
+    },
+
+    async importGuestData(snapshot) {
+      const current = userRef.current;
+      if (!current || current.isGuest) throw new Error('Inicia sesión con una cuenta para importar los datos.');
+      if (!snapshot?.sourceId || !snapshot?.payload || !snapshot.hasData) {
+        throw new Error('No hay datos de invitado válidos para importar.');
+      }
+
+      const { data, error } = await supabase.rpc('import_guest_data', {
+        p_source_id: snapshot.sourceId,
+        p_payload: snapshot.payload,
+      });
+      if (error) throw error;
+
+      clearRecipeCache();
+      const nextUser = await loadUser({ id: current.id, email: current.email });
+      userRef.current = nextUser;
+      setUser(nextUser);
+
+      let cleanupWarning = '';
+      try {
+        await deleteGuestData();
+      } catch (cleanupError) {
+        cleanupWarning = `La importación se completó, pero no se pudieron borrar los datos locales de invitado: ${cleanupError.message}`;
+      }
+      return { ...(data || {}), cleanupWarning };
     },
 
     async updatePreferences(value) {

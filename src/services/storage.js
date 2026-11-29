@@ -6,6 +6,7 @@ import { recipes as seedRecipes } from '../data/mock';
 const isWeb = Platform.OS === 'web';
 const db = isWeb ? null : SQLite.openDatabaseSync('cozzi.db');
 const WEB_DATABASE_KEY = 'cozzi:relational-db:v1';
+export const GUEST_DATA_KEY = 'cozzi:guest:data';
 export const GUEST_USER_ID = 'guest-local';
 const GUEST_USER_EMAIL = 'guest@cozzi.local';
 let initialized = false;
@@ -515,10 +516,16 @@ export function getShoppingList(userId) {
     return webDatabase.shoppingListItems
       .filter((item) => item.user_id === userId)
       .sort((a, b) => a.category.localeCompare(b.category) || a.label.localeCompare(b.label))
-      .map((item) => ({ id: item.id, label: item.label, category: item.category, done: Boolean(item.done) }));
+      .map((item) => ({
+        id: item.id,
+        label: item.label,
+        category: item.category,
+        done: Boolean(item.done),
+        recipeId: item.recipe_id,
+      }));
   }
   return db.getAllSync(
-    `SELECT id, label, category, done FROM shopping_list_items
+    `SELECT id, label, category, done, recipe_id AS recipeId FROM shopping_list_items
      WHERE user_id = ? ORDER BY category, label`,
     userId,
   ).map((item) => ({ ...item, done: Boolean(item.done) }));
@@ -699,7 +706,7 @@ export async function deleteGuestData() {
   } else {
     db.runSync('DELETE FROM users WHERE id = ?', GUEST_USER_ID);
   }
-  await AsyncStorage.removeItem('cozzi:guest:data');
+  await AsyncStorage.removeItem(GUEST_DATA_KEY);
 }
 
 // Persistencia auxiliar para sesiones de cocina, que aún usan documentos JSON.

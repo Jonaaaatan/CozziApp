@@ -195,12 +195,12 @@ export async function getShoppingList(userId) {
   if (userId === GUEST_USER_ID) return getLocalShoppingList(userId);
   const { data, error } = await supabase
     .from('shopping_list_items')
-    .select('id,label,category,done')
+    .select('id,label,category,done,recipe_id')
     .eq('user_id', userId)
     .order('category')
     .order('label');
   if (error) throw error;
-  return data;
+  return data.map((item) => ({ ...item, recipeId: item.recipe_id }));
 }
 
 export async function toggleShoppingItem(itemId, userId, done) {

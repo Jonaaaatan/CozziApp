@@ -279,6 +279,20 @@ export default function ProfileScreen({ navigation }) {
           ✓ {h.title} · {new Date(h.date).toLocaleDateString()}
         </Text>
       ))}
+      {!user.isGuest && (
+        <>
+          <SectionTitle>Datos de invitado</SectionTitle>
+          <Text style={s.deleteHint}>
+            Si usaste Cozzi sin cuenta en este dispositivo, puedes combinar aquí esos datos con tu cuenta.
+          </Text>
+          <Button
+            title="Importar datos de invitado"
+            variant="outline"
+            onPress={() => navigation.navigate(ROUTES.GUEST_IMPORT)}
+            style={{ marginBottom: 16 }}
+          />
+        </>
+      )}
       <SectionTitle>Zona de peligro</SectionTitle>
       <Text style={s.deleteHint}>
         {user.isGuest

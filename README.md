@@ -277,10 +277,14 @@ CozziApp/
   procesar el comando. Según el proveedor configurado en Android, puede usar
   internet; no es una detección local garantizada. Requiere un development build
   con el módulo nativo de voz y el permiso del micrófono.
-- **Migración de datos locales pendiente**: cuentas, recetas propias, favoritos,
-  historial y listas de compras que existían antes de Supabase permanecen en el
-  almacenamiento local y no se transfieren automáticamente. Las contraseñas no
-  se migran; las personas deben crear una cuenta Supabase.
+- **Importación de invitado**: al iniciar sesión con datos de invitado guardados
+  en el dispositivo, Cozzi ofrece combinarlos con la cuenta. Se importan recetas
+  propias, despensa, compras, favoritos, historial, alergias y personalizaciones
+  de perfil; las sesiones y temporizadores no se transfieren. El nombre y los
+  datos ya personalizados de la cuenta se conservan. Los datos locales solo se
+  borran después de confirmar la importación en Supabase. Los datos locales
+  antiguos que no pertenezcan al perfil de invitado no se migran automáticamente.
+  Las contraseñas no se migran; las personas deben crear una cuenta Supabase.
 
 ## 7. Configuración de Supabase
 
@@ -300,6 +304,8 @@ en orden desde el SQL Editor de Supabase:
    (agrega la preferencia de activación automática de “Oye Cozzi” en Android).
 7. `supabase/migrations/20261128221700_add_profile_avatar.sql`
    (agrega el avatar elegido al perfil).
+8. `supabase/migrations/20261128231800_import_guest_data.sql` (crea la función
+   transaccional e idempotente para importar datos de invitado).
 
 La base de datos actual contiene tablas anteriores con nombres en español, como
 `perfiles` y `recetas`; la app consulta tablas en inglés, como `profiles` y
