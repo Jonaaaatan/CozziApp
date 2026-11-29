@@ -16,6 +16,7 @@ import CookWithMeScreen from '../screens/CookWithMeScreen';
 import ShoppingListScreen from '../screens/ShoppingListScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MyRecipesScreen from '../screens/MyRecipesScreen';
+import SettingsScreen from '../screens/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -70,6 +71,7 @@ export default function RootNavigator() {
           <Stack.Screen name={ROUTES.SHOPPING} component={ShoppingListScreen} />
           <Stack.Screen name={ROUTES.PROFILE} component={ProfileScreen} />
           <Stack.Screen name={ROUTES.MY_RECIPES} component={MyRecipesScreen} />
+          <Stack.Screen name={ROUTES.SETTINGS} component={SettingsScreen} />
         </>
       ) : (
         <>

@@ -4,6 +4,12 @@ import { supabase } from '../services/supabase';
 import { clearRecipeCache } from '../services/remoteStorage';
 import { deleteGuestData, ensureGuestUser, getJSON, GUEST_USER_ID, removeKey, setJSON } from '../services/storage';
 import { cancelTimerNotification } from '../services/timerNotifications';
+import {
+  DEFAULT_PREFERENCES,
+  normalizePreferences,
+  preferencesFromProfile,
+  preferencesToProfile,
+} from '../utils/preferences';
 
 const AuthContext = createContext(null);
 const GUEST_DATA_KEY = 'cozzi:guest:data';
@@ -16,6 +22,7 @@ const guestDataFor = (user, changes = {}) => ({
   favorites: changes.favorites ?? user.favorites,
   history: changes.history ?? user.history,
   allergies: changes.allergies ?? user.allergies,
+  preferences: changes.preferences ?? user.preferences,
 });
 
 async function clearLocalCookingData(email) {
@@ -91,7 +98,7 @@ export function validateRegister({ name, email, password, confirm }) {
 async function loadUser(authUser) {
   const [profileResult, favoritesResult, historyResult] = await Promise.all([
     supabase.from('profiles')
-      .select('name,allergies')
+      .select('name,allergies,default_servings,read_aloud,speech_rate,auto_hands_free,timer_sound_enabled,timer_vibration_enabled')
       .eq('id', authUser.id)
       .single(),
     supabase.from('favorites')
@@ -112,6 +119,7 @@ async function loadUser(authUser) {
     isGuest: false,
     name: profileResult.data.name,
     allergies: profileResult.data.allergies || [],
+    preferences: preferencesFromProfile(profileResult.data),
     favorites: favoritesResult.data.map((favorite) => favorite.recipe_id),
     history: historyResult.data.map((item) => ({
       recipeId: item.recipe_id,
@@ -130,6 +138,7 @@ export function AuthProvider({ children }) {
   const [passwordRecoveryStatus, setPasswordRecoveryStatus] = useState('idle');
   const [passwordRecoveryError, setPasswordRecoveryError] = useState('');
   const userRef = useRef(null);
+  const signUpInProgressRef = useRef(false);
   userRef.current = user;
 
   useEffect(() => {
@@ -164,6 +173,7 @@ export function AuthProvider({ children }) {
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (signUpInProgressRef.current && event !== 'SIGNED_OUT') return;
       if (event === 'PASSWORD_RECOVERY') {
         setPasswordRecoveryError('');
         setPasswordRecoveryStatus('ready');
@@ -285,6 +295,7 @@ export function AuthProvider({ children }) {
         isGuest: true,
         name: saved.name || 'Invitado',
         allergies: Array.isArray(saved.allergies) ? saved.allergies : [],
+        preferences: normalizePreferences(saved.preferences || DEFAULT_PREFERENCES),
         favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
         history: Array.isArray(saved.history) ? saved.history : [],
       };
@@ -298,22 +309,31 @@ export function AuthProvider({ children }) {
       const validationError = validateRegister({ name, email, password, confirm });
       if (validationError) return { ok: false, error: validationError };
 
-      const { data, error } = await supabase.auth.signUp({
-        email: normEmail(email),
-        password,
-        options: {
-          data: { name: name.trim(), allergies },
-        },
-      });
-      if (error) return { ok: false, error: error.message };
-      if (!data.user) return { ok: false, error: 'No se pudo crear la cuenta.' };
+      signUpInProgressRef.current = true;
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email: normEmail(email),
+          password,
+          options: {
+            data: { name: name.trim(), allergies },
+          },
+        });
+        if (error) return { ok: false, error: error.message };
+        if (!data.user) return { ok: false, error: 'No se pudo crear la cuenta.' };
 
-      if (data.session) {
-        const nextUser = await loadUser(data.user);
-        userRef.current = nextUser;
-        setUser(nextUser);
+        if (data.session) {
+          const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+          if (signOutError) {
+            return {
+              ok: false,
+              error: `La cuenta se creó, pero no se pudo cerrar la sesión automáticamente: ${signOutError.message}`,
+            };
+          }
+        }
+        return { ok: true, requiresEmailConfirmation: !data.session };
+      } finally {
+        signUpInProgressRef.current = false;
       }
-      return { ok: true, requiresEmailConfirmation: !data.session };
     },
 
     async signIn({ email, password }) {
@@ -421,6 +441,29 @@ export function AuthProvider({ children }) {
         if (error) throw error;
       }
       const nextUser = { ...current, ...profileChanges };
+      userRef.current = nextUser;
+      setUser(nextUser);
+      return nextUser;
+    },
+
+    async updatePreferences(value) {
+      const current = userRef.current;
+      if (!current) throw new Error('No hay una cuenta activa para guardar la configuración.');
+      const preferences = normalizePreferences(value);
+      if (current.isGuest) {
+        const nextUser = { ...current, preferences };
+        await setJSON(GUEST_DATA_KEY, guestDataFor(nextUser));
+        userRef.current = nextUser;
+        setUser(nextUser);
+        return nextUser;
+      }
+
+      const { error } = await supabase.from('profiles')
+        .update(preferencesToProfile(preferences))
+        .eq('id', current.id);
+      if (error) throw error;
+
+      const nextUser = { ...current, preferences };
       userRef.current = nextUser;
       setUser(nextUser);
       return nextUser;

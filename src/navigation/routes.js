@@ -13,4 +13,5 @@ export const ROUTES = {
   SHOPPING: 'ShoppingList',
   PROFILE: 'Profile',
   MY_RECIPES: 'MyRecipes',
+  SETTINGS: 'Settings',
 };

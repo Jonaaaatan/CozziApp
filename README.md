@@ -99,6 +99,11 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
   (Fácil, Media o Difícil) y porciones; valida rangos razonables antes de guardar.
 - El perfil permite editar el nombre y las alergias de cuentas registradas; los
   invitados también pueden personalizar su nombre y alergias, guardadas localmente.
+- La pantalla **Configuración** permite elegir porciones predeterminadas,
+  activar o desactivar respuestas habladas y ajustar su velocidad, iniciar
+  automáticamente “Oye Cozzi” al abrir una receta en Android, además de
+  personalizar el sonido y la vibración de temporizadores. Las cuentas sincronizan
+  estas preferencias en Supabase; las de invitado se guardan en el dispositivo.
 - En el perfil se pueden agregar alergias personalizadas además de las opciones
   predefinidas, y quitar las que ya no se necesiten.
 - El perfil permite eliminar la cuenta registrada y sus datos remotos. La
@@ -276,6 +281,10 @@ en orden desde el SQL Editor de Supabase:
    (corrige la función para guardar recetas propias).
 4. `supabase/migrations/20261127193000_create_pantry_items.sql` (crea la
    despensa personal con políticas RLS).
+5. `supabase/migrations/20261128200500_add_profile_preferences.sql` (agrega las
+   preferencias de cocina, voz y temporizadores al perfil).
+6. `supabase/migrations/20261128201500_add_auto_hands_free_preference.sql`
+   (agrega la preferencia de activación automática de “Oye Cozzi” en Android).
 
 La base de datos actual contiene tablas anteriores con nombres en español, como
 `perfiles` y `recetas`; la app consulta tablas en inglés, como `profiles` y

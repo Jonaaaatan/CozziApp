@@ -33,6 +33,9 @@ export function CookingProvider({ children }) {
   const scheduledNotifications = useRef(new Map());
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
+  const timerSoundEnabled = user?.preferences?.timerSoundEnabled !== false;
+  const timerVibrationEnabled = user?.preferences?.timerVibrationEnabled !== false;
+  const timerSettingsKey = `${timerSoundEnabled ? 1 : 0}:${timerVibrationEnabled ? 1 : 0}`;
 
   // Carga las sesiones del usuario (y las limpia al cerrar sesión).
   useEffect(() => {
@@ -70,16 +73,60 @@ export function CookingProvider({ children }) {
     }
 
     activeTimers.forEach(({ session, timer }) => {
-      if (timer.notificationId) {
-        scheduledNotifications.current.set(timer.id, { notificationId: timer.notificationId });
+      const savedSettingsKey = timer.notificationSettingsKey || '1:1';
+      if (timer.notificationId && savedSettingsKey === timerSettingsKey) {
+        scheduledNotifications.current.set(timer.id, {
+          notificationId: timer.notificationId,
+          settingsKey: timerSettingsKey,
+        });
         return;
       }
-      if (scheduledNotifications.current.has(timer.id)) return;
 
-      const entry = { notificationId: null };
+      if (timer.notificationId) {
+        const existingEntry = scheduledNotifications.current.get(timer.id);
+        if (existingEntry?.rescheduling) return;
+        const entry = { rescheduling: true, settingsKey: timerSettingsKey };
+        scheduledNotifications.current.set(timer.id, entry);
+        cancelTimerNotification(timer.notificationId)
+          .then(() => {
+            if (scheduledNotifications.current.get(timer.id) !== entry) return;
+            scheduledNotifications.current.delete(timer.id);
+            setSessions((all) => {
+              const currentSession = all[session.recipeId];
+              if (!currentSession) return all;
+              return {
+                ...all,
+                [session.recipeId]: {
+                  ...currentSession,
+                  timers: currentSession.timers.map((item) =>
+                    item.id === timer.id
+                      ? { ...item, notificationId: undefined, notificationSettingsKey: undefined }
+                      : item,
+                  ),
+                },
+              };
+            });
+          })
+          .catch((error) => {
+            if (scheduledNotifications.current.get(timer.id) === entry) {
+              scheduledNotifications.current.delete(timer.id);
+            }
+            notify('No se pudo actualizar el aviso del temporizador', error.message);
+          });
+        return;
+      }
+
+      const existingEntry = scheduledNotifications.current.get(timer.id);
+      if (existingEntry?.settingsKey === timerSettingsKey) return;
+      if (existingEntry) scheduledNotifications.current.delete(timer.id);
+      const entry = { notificationId: null, settingsKey: timerSettingsKey };
       scheduledNotifications.current.set(timer.id, entry);
       const recipeTitle = resolveRecipe(session.recipeId).title;
-      scheduleTimerNotification({ ...timer, recipeId: session.recipeId }, recipeTitle)
+      scheduleTimerNotification(
+        { ...timer, recipeId: session.recipeId },
+        recipeTitle,
+        { soundEnabled: timerSoundEnabled, vibrationEnabled: timerVibrationEnabled },
+      )
         .then((notificationId) => {
           if (!notificationId) return;
           const currentEntry = scheduledNotifications.current.get(timer.id);
@@ -98,7 +145,9 @@ export function CookingProvider({ children }) {
               [session.recipeId]: {
                 ...currentSession,
                 timers: currentSession.timers.map((item) =>
-                  item.id === timer.id ? { ...item, notificationId } : item,
+                  item.id === timer.id
+                    ? { ...item, notificationId, notificationSettingsKey: timerSettingsKey }
+                    : item,
                 ),
               },
             };
@@ -114,7 +163,7 @@ export function CookingProvider({ children }) {
           );
         });
     });
-  }, [list, loaded]);
+  }, [list, loaded, timerSettingsKey, timerSoundEnabled, timerVibrationEnabled]);
 
   // Un solo reloj para todos los temporizadores de todos los platillos.
   useEffect(() => {
@@ -146,10 +195,24 @@ export function CookingProvider({ children }) {
 
     finished.forEach((f) => {
       const title = resolveRecipe(f.recipeId).title;
-      speak(`${title}: ha terminado el temporizador de ${f.label}. Puedes continuar con el siguiente paso.`);
+      if (user?.preferences?.readAloud !== false) {
+        speak(
+          `${title}: ha terminado el temporizador de ${f.label}. Puedes continuar con el siguiente paso.`,
+          { rate: user?.preferences?.speechRate || 1 },
+        );
+      }
     });
-    if (Platform.OS !== 'web') Vibration.vibrate([0, 500, 250, 500]);
-  }, [now, list, user?.id]);
+    if (Platform.OS !== 'web' && user?.preferences?.timerVibrationEnabled !== false) {
+      Vibration.vibrate([0, 500, 250, 500]);
+    }
+  }, [
+    now,
+    list,
+    user?.id,
+    user?.preferences?.readAloud,
+    user?.preferences?.speechRate,
+    user?.preferences?.timerVibrationEnabled,
+  ]);
 
   const patch = useCallback((recipeId, fn) =>
     setSessions((all) => (all[recipeId] ? { ...all, [recipeId]: fn(all[recipeId]) } : all)), []);
@@ -181,7 +244,14 @@ export function CookingProvider({ children }) {
       setSessions((all) => {
         if (all[recipeId]) return all;
         const recipe = recipeOverride || resolveRecipe(recipeId);
-        const base = { recipeId, step: 0, servings: recipe.servings, startedAt: Date.now(), autoStarted: {}, timers: [] };
+        const base = {
+          recipeId,
+          step: 0,
+          servings: user?.preferences?.defaultServings ?? recipe.servings,
+          startedAt: Date.now(),
+          autoStarted: {},
+          timers: [],
+        };
         return { ...all, [recipeId]: withAutoTimer(base, recipe, 0) };
       });
     },

@@ -46,6 +46,7 @@ export default function CookWithMeScreen({ route, navigation }) {
   const recipeId = route.params?.recipeId || getRecipe().id;
   const [recipe, setRecipe] = useState(getCachedRecipe(recipeId) || recipes.find((item) => item.id === recipeId) || null);
   const [loadError, setLoadError] = useState('');
+  const [recipeReady, setRecipeReady] = useState(false);
   const cooking = useCooking();
   const session = cooking.sessionOf(recipeId);
 
@@ -63,6 +64,7 @@ export default function CookWithMeScreen({ route, navigation }) {
   // Carga la receta antes de crear la sesión para conocer sus pasos y porciones.
   useEffect(() => {
     let active = true;
+    setRecipeReady(false);
     setRecipe(null);
     const prepareRecipe = async (resolved, recipeLoadError = '') => {
       if (!active) return;
@@ -86,6 +88,7 @@ export default function CookWithMeScreen({ route, navigation }) {
         }
       }
       cooking.startCooking(recipeId, resolved);
+      setRecipeReady(true);
     };
 
     const loadAndPrepareRecipe = async () => {
@@ -118,8 +121,16 @@ export default function CookWithMeScreen({ route, navigation }) {
 
   const say = (text, opts) => {
     setReply(text);
+    if (user.preferences?.readAloud === false) {
+      if (handsFreeEnabledRef.current) handsFreeRef.current?.onSpeechEnd();
+      return;
+    }
+    const speechOptions = {
+      ...opts,
+      rate: opts?.rate ?? user.preferences?.speechRate ?? 1,
+    };
     if (!handsFreeEnabledRef.current) {
-      speak(text, opts);
+      speak(text, speechOptions);
       return;
     }
 
@@ -127,8 +138,9 @@ export default function CookWithMeScreen({ route, navigation }) {
     const speakResponse = () => {
       if (speechId.current !== currentSpeechId) return;
       speak(text, {
-        ...opts,
+        ...speechOptions,
         onDone: () => {
+          opts?.onDone?.();
           if (speechId.current === currentSpeechId) handsFreeRef.current?.onSpeechEnd();
         },
       });
@@ -169,7 +181,7 @@ export default function CookWithMeScreen({ route, navigation }) {
         if (step === 0) return say('Estás en el primer paso.');
         cooking.goStep(recipeId, -1); return readStep(step - 1);
       case 'repeat': case 'resume': return readStep();
-      case 'slower': return readStep(step, { rate: 0.7 });
+      case 'slower': return readStep(step, { rate: Math.max(0.5, (user.preferences?.speechRate ?? 1) * 0.7) });
       case 'pause': stopSpeaking(); return setReply('En pausa. Di "continuar" cuando quieras seguir.');
       case 'peek':
         return say(isLast ? 'Ya no hay más pasos, solo falta terminar.' : `Sigue: ${recipe?.steps[step + 1]}`);
@@ -245,6 +257,17 @@ export default function CookWithMeScreen({ route, navigation }) {
       })();
     }
   }, [isFocused]);
+
+  useEffect(() => {
+    if (
+      isFocused
+      && recipeReady
+      && Platform.OS === 'android'
+      && user.preferences?.autoHandsFree
+    ) {
+      setHandsFreeEnabled(true);
+    }
+  }, [isFocused, recipeReady, recipeId, user.preferences?.autoHandsFree]);
 
   const toggleHandsFree = async () => {
     if (handsFreeTogglePending.current) return;
@@ -429,7 +452,9 @@ export default function CookWithMeScreen({ route, navigation }) {
 
       <Pressable style={s.card} onPress={() => readStep()}>
         <Text style={s.stepText}>{stepText}</Text>
-        <Text style={s.readHint}>🔊 toca para escuchar</Text>
+        <Text style={s.readHint}>
+          {user.preferences?.readAloud === false ? 'Lectura por voz desactivada en configuración' : '🔊 toca para escuchar'}
+        </Text>
       </Pressable>
 
       <View style={s.timer}>

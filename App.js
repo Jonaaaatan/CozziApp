@@ -10,8 +10,8 @@ import RootNavigator from './src/navigation/RootNavigator';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldPlaySound: true,
+    handleNotification: async (notification) => ({
+      shouldPlaySound: notification.request.content.sound !== false,
       shouldSetBadge: false,
       shouldShowBanner: true,
       shouldShowList: true,

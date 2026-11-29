@@ -7,12 +7,17 @@ import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../navigation/routes';
 import { colors } from '../theme';
 
-export default function LoginScreen({ navigation }) {
+export default function LoginScreen({ navigation, route }) {
   const { signIn, continueAsGuest } = useAuth();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(route.params?.email || '');
   const [password, setPassword] = useState('');
+  const registrationNotice = route.params?.requiresEmailConfirmation
+    ? 'Cuenta creada. Revisa tu correo para confirmarla antes de iniciar sesión.'
+    : route.params?.email
+      ? 'Cuenta creada. Inicia sesión con tu correo y contraseña.'
+      : '';
 
   const enterAsGuest = async () => {
     setError('');
@@ -44,6 +49,7 @@ export default function LoginScreen({ navigation }) {
       <Text style={s.logo}>Cozzi</Text>
       <Input placeholder="Correo electrónico" keyboardType="email-address" value={email} onChangeText={setEmail} autoCorrect={false} />
       <Input placeholder="Contraseña" secureTextEntry value={password} onChangeText={setPassword} />
+      {!!registrationNotice && <Text style={s.notice}>{registrationNotice}</Text>}
       {!!error && <Text style={s.error}>{error}</Text>}
       <Button title={busy ? 'Entrando…' : 'Iniciar sesión'} onPress={submit} style={{ marginTop: 8, opacity: busy ? 0.6 : 1 }} />
       <Button
@@ -68,6 +74,7 @@ const s = StyleSheet.create({
   logo: { color: colors.primary, fontSize: 30, fontWeight: '800', textAlign: 'center', marginBottom: 28 },
   muted: { color: colors.textMuted, fontSize: 12, textAlign: 'center', marginTop: 18 },
   guestHint: { color: colors.textMuted, fontSize: 11, textAlign: 'center', marginTop: 8 },
+  notice: { color: colors.success, fontSize: 12, textAlign: 'center', marginTop: 8 },
   error: { color: colors.primary, fontSize: 12, textAlign: 'center', marginBottom: 4 },
   link: { color: colors.primary, fontWeight: '700' },
 });

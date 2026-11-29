@@ -14,6 +14,7 @@ const items = [
   { label: 'Lista de compras', route: ROUTES.SHOPPING },
   { label: 'Mis recetas', route: ROUTES.MY_RECIPES },
   { label: 'Perfil', route: ROUTES.PROFILE },
+  { label: 'Configuración', route: ROUTES.SETTINGS },
 ];
 
 // Menú lateral del botón hamburguesa (sin dependencias nativas extra).

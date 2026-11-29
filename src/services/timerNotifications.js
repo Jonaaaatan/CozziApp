@@ -1,19 +1,24 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
-const CHANNEL_ID = 'cooking-timers-v2';
-let channelSetup;
+const channelSetups = new Map();
 
-async function ensureNotificationPermission() {
+const channelIdFor = ({ soundEnabled, vibrationEnabled }) =>
+  `cooking-timers-${soundEnabled ? 'sound' : 'silent'}-${vibrationEnabled ? 'vibrate' : 'quiet'}`;
+
+async function ensureNotificationPermission(preferences) {
   if (Platform.OS === 'android') {
-    if (!channelSetup) {
-      channelSetup = Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+    const channelId = channelIdFor(preferences);
+    if (!channelSetups.has(channelId)) {
+      channelSetups.set(channelId, Notifications.setNotificationChannelAsync(channelId, {
         name: 'Temporizadores de cocina',
         importance: Notifications.AndroidImportance.HIGH,
-        vibrationPattern: [0, 250, 250, 250],
-      });
+        sound: preferences.soundEnabled ? 'default' : null,
+        enableVibrate: preferences.vibrationEnabled,
+        vibrationPattern: preferences.vibrationEnabled ? [0, 250, 250, 250] : [],
+      }));
     }
-    await channelSetup;
+    await channelSetups.get(channelId);
   }
 
   let permissions = await Notifications.getPermissionsAsync();
@@ -26,22 +31,27 @@ async function ensureNotificationPermission() {
   }
 }
 
-export async function scheduleTimerNotification(timer, recipeTitle) {
+export async function scheduleTimerNotification(
+  timer,
+  recipeTitle,
+  { soundEnabled = true, vibrationEnabled = true } = {},
+) {
   if (Platform.OS === 'web') return null;
-  await ensureNotificationPermission();
+  const preferences = { soundEnabled, vibrationEnabled };
+  await ensureNotificationPermission(preferences);
 
   return Notifications.scheduleNotificationAsync({
     identifier: timer.id,
     content: {
       title: `Temporizador terminado: ${recipeTitle}`,
       body: `Terminó el temporizador de ${timer.label}.`,
-      sound: true,
+      sound: soundEnabled,
       data: { timerId: timer.id, recipeId: timer.recipeId },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: new Date(timer.endsAt),
-      channelId: Platform.OS === 'android' ? CHANNEL_ID : undefined,
+      channelId: Platform.OS === 'android' ? channelIdFor(preferences) : undefined,
       delivery: 'bestEffort',
     },
   });
