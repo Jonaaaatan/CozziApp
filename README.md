@@ -17,10 +17,20 @@ Solo necesitas:
 
 | Herramienta | Versión | Para qué |
 |---|---|---|
-| Node.js | 20 LTS o superior | Ejecutar el proyecto |
-| npm | 10 o superior | Instalar dependencias |
+| Node.js | 26.8.1 en el entorno de desarrollo | Ejecutar el proyecto |
+| npm | 11.19.0 en el entorno de desarrollo | Instalar dependencias |
+| Expo SDK | 58.0.22 | Framework y herramientas móviles |
+| Expo CLI usado | 58.1.18 | Exportaciones y ejecución |
 | Expo Go (funciones generales) o Chrome/Edge | — | Ver la app |
 | Development build de Expo | — | Usar reconocimiento de voz nativo en celular |
+
+La versión mínima indicada originalmente fue Node.js 20 LTS o superior y npm
+10 o superior. Estas son referencias de compatibilidad; el registro verificable
+del entorno donde se hicieron las últimas compilaciones fue Node.js 26.8.1,
+npm 11.19.0 y Expo CLI 58.1.18.
+
+Repositorio público del proyecto:
+https://github.com/Jonaaaatan/CozziApp
 
 Después, en la carpeta del proyecto:
 
@@ -127,8 +137,8 @@ Project URL y la publishable key. `.env.local` no se debe subir al repositorio.
   ingredientes guardados con los que se escriben para una búsqueda puntual; se
   pueden agregar los faltantes de cada receta a la lista de compras.
 - En el detalle de una receta se marcan los ingredientes que ya se tienen; solo
-  los faltantes se agregan a la lista. Los elementos se pueden marcar como
-  comprados o eliminar individualmente.
+  los faltantes se agregan a la lista. Los elementos se pueden editar, marcar
+  como comprados o eliminar individualmente.
 - Los temporizadores programan una notificación local para que el dispositivo
   avise aunque Cozzi esté en segundo plano o la pantalla esté bloqueada. Requiere
   permiso de notificaciones; Android puede retrasar avisos según sus ajustes de
@@ -213,6 +223,10 @@ postres, desayunos, variedad de categorías, recetas distintas y días de cocina
 | Chef casero | 5 recetas |
 | Chef experto | 15 recetas |
 | Repostero | 5 postres |
+| Buen despertar | 3 desayunos |
+| Chef versátil | 3 categorías distintas |
+| Explorador | 10 recetas distintas |
+| Constante | Cocina en 3 días distintos |
 
 - Una receta cuenta al **terminar el último paso** ("Terminar receta" o el
   comando "terminar"). Si la preparas dos veces, cuenta dos veces.
@@ -264,6 +278,131 @@ CozziApp/
 5. Prueba `pon un temporizador de 10 segundos`, `¿con qué sustituyo la tortilla?`,
    o toca 🎤 en Chrome y habla.
 6. Llega al último paso, toca **Terminar receta** y revisa el Perfil.
+
+### Versiones verificadas de las dependencias principales
+
+Las versiones siguientes corresponden a `package.json` y a `npm list --depth=0`
+en el entorno utilizado para las últimas compilaciones:
+
+| Librería | Versión |
+|---|---|
+| `expo` | 58.0.22 |
+| `react` | 19.3.0 |
+| `react-native` | 0.88.1 |
+| `react-native-web` | 0.21.4 |
+| `@react-navigation/native` | 7.5.1 |
+| `@react-navigation/native-stack` | 7.21.0 |
+| `@react-native-async-storage/async-storage` | 2.2.0 |
+| `expo-sqlite` | 58.0.15 |
+| `expo-speech` | 58.0.3 |
+| `expo-notifications` | 58.1.9 |
+| `@react-native-voice/voice` | 3.2.4 |
+| `@supabase/supabase-js` | 2.119.0 |
+| `react-native-safe-area-context` | 5.10.1 |
+| `react-native-screens` | 4.30.1 |
+| `react-native-url-polyfill` | 4.0.0 |
+| `patch-package` | 8.0.1 |
+
+Las versiones exactas instaladas pueden conservarse con `package-lock.json`; al
+clonar el proyecto se recomienda ejecutar `npm ci` en lugar de actualizar
+dependencias sin verificar compatibilidad.
+
+### Alcance comprobado y alcance pendiente
+
+Las comprobaciones registradas hasta ahora son:
+
+- Las exportaciones `npx expo export --platform web` y
+  `npx expo export --platform android` completaron correctamente.
+- El 29 de noviembre de 2026 se ejecutó la app web en `http://localhost:8081`,
+  se completó el recorrido de invitado y se tomaron capturas de la guía,
+  inicio de sesión, registro, despensa, lista de compras, perfil,
+  configuración y cocina guiada.
+- En el navegador web se creó una cuenta de prueba solicitando confirmación
+  por correo. El resultado observó el aviso "Cuenta creada. Revisa tu correo
+  para confirmarla antes de iniciar sesión". La contraseña no se conserva en
+  el repositorio ni en esta documentación.
+- No se registraron todavía el modelo o versión de Android utilizados para la
+  prueba nativa de voz, ni se confirmó la sesión mediante el correo enviado.
+- El reconocimiento de voz fue comprobado en un teléfono Android mediante el
+  build nativo. Los datos técnicos restantes se registrarán con la siguiente
+  prueba: modelo exacto del teléfono, versión de Android, nombre de la build,
+  comandos probados y fecha.
+- La importación de datos de invitado fue comprobada por el equipo; antes de
+  citarla como evidencia completa se registrará la plataforma, la cuenta usada,
+  los datos importados, si hubo idempotencia y el resultado observable.
+
+Campos pendientes para la evidencia final:
+
+| Elemento | Información que falta registrar |
+|---|---|
+| Voz nativa | Modelo del teléfono, versión de Android, build utilizada, fecha y comandos probados |
+| Importación de invitado | Plataforma probada, datos creados antes de ingresar, datos observados después y prueba de repetición |
+| Recuperación de contraseña | Plataforma, URL configurada, correo recibido y redirección observada |
+| Confirmación de correo | Plataforma, URL configurada y estado final del usuario |
+| Eliminación de cuenta | Cuenta de prueba, datos eliminados, función desplegada y sesión final |
+| Políticas RLS | Cuenta A y cuenta B usadas, tablas probadas y operación rechazada o permitida |
+| Temporizadores | Plataforma, permiso concedido, estado de segundo plano y resultado |
+| iOS | Modelo, versión de iOS y build probada, si se realiza |
+| Evidencias visuales | Capturas por función y enlace a la grabación del video |
+
+### Evidencias visuales capturadas
+
+Las capturas locales se guardaron en `evidencias/` y están organizadas por
+función:
+
+```text
+evidencias/
+├── autenticacion/
+│   ├── 01-guia-inicial.png
+│   ├── 02-inicio-sesion.png
+│   ├── 03-salida-invitado-login.png
+│   ├── 04-formulario-registro.png
+│   ├── 05-registro-completado.png
+│   └── 06-resultado-registro.png
+├── crud/
+│   ├── 01-despensa.png
+│   ├── 02-despensa-agregado.png
+│   ├── 03-menu-lateral.png
+│   ├── 04-lista-compras.png
+│   ├── 06-detalle-receta.png
+│   ├── 07-lista-compras-con-items.png
+│   └── 08-lista-compras-editada.png
+├── perfil/
+│   ├── 01-invitado-inicio.png
+│   ├── 02-perfil-invitado.png
+│   ├── 03-personalizacion-perfil.png
+│   ├── 04-perfil-personalizado-guardado.png
+│   └── 05-configuracion.png
+└── cocina-voz/
+    ├── 01-cocina-conmigo.png
+    ├── 02-comando-siguiente.png
+    └── 03-temporizador-comando.png
+```
+
+Estas imágenes documentan el recorrido web y no sustituyen las pruebas nativas
+de voz, notificaciones, iOS ni el aislamiento con dos cuentas. No contienen
+contraseñas ni claves de Supabase.
+
+Una exportación exitosa demuestra que el proyecto compila y se empaqueta, pero
+no sustituye las pruebas manuales de cada función. Hasta completar la ejecución
+manual y la documentación, no se debe afirmar que existan pruebas automatizadas,
+auditoría de seguridad o una validación completa de iOS.
+
+### Convenciones, estructura y CRUD
+
+- El código JavaScript separa pantallas, componentes, contextos, navegación,
+  servicios y utilidades dentro de `src/`.
+- Las pantallas usan servicios centrales en `remoteStorage.js` y, para invitados,
+  `storage.js`; la navegación se concentra en `RootNavigator.js` y `routes.js`.
+- No existe un linter o suite de pruebas registrada en `package.json`.
+- El CRUD completo de recetas incluye crear, consultar, editar y eliminar.
+- La despensa tiene alta, consulta, edición y baja.
+- La lista de compras permite agregar, consultar, editar el nombre de un
+  elemento, marcarlo como comprado y eliminarlo individualmente o vaciarla.
+
+Para la evaluación conviene presentar **recetas, despensa y lista de compras**
+como los tres elementos principales del CRUD y señalar con precisión qué
+operación ofrece cada uno.
 
 ## 6. Limitaciones actuales
 
@@ -343,3 +482,84 @@ La función valida la sesión del usuario antes de eliminar su cuenta de Auth;
 las relaciones del esquema borran en cascada su perfil, recetas propias,
 favoritos, historial y lista de compras. La clave de servicio solo se usa en
 el entorno seguro de Supabase.
+
+## 8. Modelo de datos y aclaraciones para la entrega
+
+El esquema actual en Supabase utiliza ocho tablas propias:
+
+- `profiles`
+- `recipes`
+- `recipe_ingredients`
+- `favorites`
+- `recipe_history`
+- `shopping_list_items`
+- `pantry_items`
+- `guest_data_imports`
+
+`auth.users`, administrada por Supabase Auth, se relaciona con `profiles` mediante
+el identificador de usuario. La aplicación conserva tablas heredadas en español,
+pero no las consulta ni las copia automáticamente al esquema actual.
+
+La persistencia local conserva tablas SQLite o registros web independientes para
+invitados. La sesión de Supabase se guarda con AsyncStorage en móvil. Las
+sesiones de cocina y temporizadores están en almacenamiento local y no forman
+parte de las ocho tablas remotas anteriores.
+
+La evaluación no debe afirmar una auditoría de seguridad completa. Las políticas
+RLS actuales limitan datos personales a usuarios autenticados; conviene verificar
+cada política en una prueba manual antes de presentarla como criterio probado.
+
+El commit inicial o base usado para las últimas verificaciones fue
+`2c73afc`, con fecha `2026-11-28T23:47:07-06:00`. Las referencias públicas
+pueden cambiar al agregar correcciones o nuevas compilaciones.
+
+## 9. Datos académicos y calendario de entrega
+
+### Datos del equipo
+
+Estos datos deben confirmarse antes de publicar el documento final:
+
+| Campo | Estado |
+|---|---|
+| Universidad | Universidad Autónoma de Querétaro |
+| Facultad | Facultad de Informática |
+| Materia | Frameworks y Arquitectura de Software |
+| Equipo | Chimichanga |
+| Integrantes | Jahir Ismael Martínez Montoya, Omar Shadday Hernández Altamira y Jonatan Amiel Vargas Ceballos |
+| Docente | Pendiente de confirmar |
+| Grupo | Pendiente de confirmar |
+| Fecha de entrega | Pendiente de confirmar |
+
+### Historial sugerido de los últimos dos meses
+
+La siguiente planificación toma como referencia el periodo de dos meses
+anteriores a la fecha actual registrada en el proyecto:
+
+| Fecha | Hito |
+|---|---|
+| 29 de septiembre de 2026 | Inicio sugerido del periodo de dos meses antes de la entrega |
+| Septiembre a principios de octubre de 2026 | Desarrollo del esqueleto, navegación y primeras funciones culinarias |
+| Octubre de 2026 | Integración de autenticación, Supabase, perfil, despensa y compras |
+| 28 de noviembre de 2026 | Última actualización técnica registrada antes del cierre del README |
+| 29 de noviembre de 2026 | Exportaciones y cierre técnico del proyecto |
+
+Las fechas son una propuesta de planificación y deben reemplazarse por las
+fechas reales del grupo, el docente o el calendario oficial de la facultad.
+
+### Registro recomendado de pruebas
+
+Para cada resultado afirmado en el documento, conviene guardar una captura o
+nota breve con esta estructura:
+
+```text
+Prueba:
+Fecha:
+Plataforma:
+Dispositivo / versión:
+Build o versión de Expo:
+Datos previos:
+Pasos ejecutados:
+Resultado observado:
+Evidencia: captura, enlace o archivo
+Observaciones:
+```

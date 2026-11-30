@@ -555,6 +555,33 @@ export function toggleShoppingItem(itemId, userId, done) {
   }
 }
 
+export function updateShoppingItem(itemId, userId, label) {
+  initializeDatabase();
+  const normalizedLabel = String(label || '').trim();
+  if (!normalizedLabel) throw new Error('Escribe el nombre del ingrediente.');
+  if (isWeb) {
+    const item = webDatabase.shoppingListItems.find(
+      (value) => value.id === itemId && value.user_id === userId,
+    );
+    if (!item) throw new Error('No se encontró el ingrediente en tu lista.');
+    item.label = normalizedLabel;
+    saveWebDatabase();
+    return { ...item, done: Boolean(item.done) };
+  }
+  const result = db.runSync(
+    'UPDATE shopping_list_items SET label = ? WHERE id = ? AND user_id = ?',
+    normalizedLabel,
+    itemId,
+    userId,
+  );
+  if (!result.changes) throw new Error('No se encontró el ingrediente en tu lista.');
+  return db.getFirstSync(
+    'SELECT id, label, category, done, recipe_id AS recipeId FROM shopping_list_items WHERE id = ? AND user_id = ?',
+    itemId,
+    userId,
+  );
+}
+
 export function deleteShoppingItem(itemId, userId) {
   initializeDatabase();
   if (isWeb) {

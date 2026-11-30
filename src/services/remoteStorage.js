@@ -14,6 +14,7 @@ import {
   getUserRecipes as getLocalUserRecipes,
   saveUserRecipe as saveLocalUserRecipe,
   toggleShoppingItem as toggleLocalShoppingItem,
+  updateShoppingItem as updateLocalShoppingItem,
   updatePantryItem as updateLocalPantryItem,
 } from './storage';
 
@@ -214,6 +215,24 @@ export async function toggleShoppingItem(itemId, userId, done) {
     .eq('id', itemId)
     .eq('user_id', userId);
   if (error) throw error;
+}
+
+export async function updateShoppingItem(itemId, userId, label) {
+  const normalizedLabel = String(label || '').trim();
+  if (!normalizedLabel) throw new Error('Escribe el nombre del ingrediente.');
+  if (userId === GUEST_USER_ID) {
+    return updateLocalShoppingItem(itemId, userId, normalizedLabel);
+  }
+  const { data, error } = await supabase
+    .from('shopping_list_items')
+    .update({ label: normalizedLabel })
+    .eq('id', itemId)
+    .eq('user_id', userId)
+    .select('id,label,category,done,recipe_id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('No se encontró el ingrediente en tu lista.');
+  return { ...data, recipeId: data.recipe_id };
 }
 
 export async function deleteShoppingItem(itemId, userId) {
